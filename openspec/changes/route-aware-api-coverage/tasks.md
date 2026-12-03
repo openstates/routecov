@@ -46,28 +46,28 @@
 
 ## 3. Core model and recorder
 
-- [ ] 3.1 Implement route identity (`app`, `method`, `template`), its string key, auth
+- [x] 3.1 Implement route identity (`app`, `method`, `template`), its string key, auth
   details (posture, strategies, scopes, roles) kept outside the key, and deterministic
   ordering; verify unit tests for same template in two apps, default app name
   `default`, and stable sort.
-- [ ] 3.2 Implement the process-global recorder at `Symbol.for('routecov.recorder')`
+- [x] 3.2 Implement the process-global recorder at `Symbol.for('routecov.recorder')`
   with discovery callbacks, counts keyed by route, status and case, capped unmatched
   examples, request errors, and drain-and-clear; verify unit tests that two separately
   loaded module copies share one recorder, that attaching without a recorder does
   nothing, and that drain empties state.
-- [ ] 3.3 Implement the outcome classifier with the default mapping and an override map;
+- [x] 3.3 Implement the outcome classifier with the default mapping and an override map;
   verify unit tests for every default class, a custom class and raw status retention.
-- [ ] 3.4 Implement `x-routecov-case` parsing (comma-separated, name validation) and the
+- [x] 3.4 Implement `x-routecov-case` parsing (comma-separated, name validation) and the
   `caseHeader()` helper exported from `routecov`; verify unit tests for one and several
   cases, an invalid name recorded as a request error, and the helper output.
-- [ ] 3.5 Implement the run aggregator: store drained data by project, environment and
+- [x] 3.5 Implement the run aggregator: store drained data by project, environment and
   test files, replace on rerun, union inventories, deduplicate by inventory fingerprint,
   report request errors with their test files, and reject malformed payloads; verify
   unit tests for two workers on one route, two projects, rerun replacement, flag-gated
   union, an invalid case error naming its test file, and a malformed payload error.
-- [ ] 3.6 Fail on discovery callback errors with adapter, app and cause; verify a unit
+- [x] 3.6 Fail on discovery callback errors with adapter, app and cause; verify a unit
   test where a throwing callback makes drain fail with that message.
-- [ ] 3.7 Write `docs/concepts.md` (route identity, auth posture, exercised vs tested,
+- [x] 3.7 Write `docs/concepts.md` (route identity, auth posture, exercised vs tested,
   outcome classes, declared cases, unmatched requests); verify every term matches the
   specs.
 
