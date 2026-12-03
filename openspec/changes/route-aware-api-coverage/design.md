@@ -14,7 +14,7 @@ The design must hold for backend projects such as these:
   package `exports` when looking up types.
 - Vitest with several projects, `pool: 'forks'`, `isolate: true`,
   `fileParallelism: false`, and a custom Vite plugin that compiles TypeScript with
-  `ts.transpileModule`.
+  `ts.transpileModule` in place of Vite's own transform (`oxc: false`).
 - Two attached applications in one process, where one proxies requests to the other.
 - Tests that reach Hapi through `server.inject`, and NestJS through
   `Test.createTestingModule().createNestApplication()`, `listen(0)` and `fetch`.
@@ -53,19 +53,90 @@ Verified against `vitest`, `@vitest/coverage-v8` and `@vitest/coverage-istanbul`
 - Both built-in packages declare `vitest` as an exact-version peer dependency
   (`5.1.2`).
 
-### Framework behavior not yet verified
+`compat/vitest` confirms the following by running a fixture project with a provider that
+wraps `@vitest/coverage-v8`, on Node 22.12, 24 and 26 with Vite 8.4.1:
 
-Tasks 2.3 and 2.4 verify these on the oldest supported and the latest major:
+- Data that a test-imported module writes to the recorder reaches `onAfterSuiteRun` in
+  the main process inside the `takeCoverage` payload, once per test file, with `forks`
+  and `threads`, `isolate` on and off, and a single shared worker. The base V8 payload
+  arrives as a file path string.
+- The wrapped provider's `coverage-final.json` is byte-identical to plain
+  `provider: 'v8'`.
+- What the provider sees for each run shape (`allTestsRun` is `true` in every case):
 
-- Hapi 20 and 21: `server.table()`, including how routes with several methods appear;
-  `request.route.method` and `.path`; the server `'response'` event; how built-in
-  not-found responses are identified; how to read a route's effective auth settings,
-  including the server default strategy.
-- NestJS 10 to 12 on Express 4 and 5: handlers are registered on the Express app's own
-  router with full paths (`app._router` on Express 4, `app.router` on Express 5);
-  `req.route.path` is set at `res` `'finish'`; middleware added with `app.use()` before
-  `init()` runs before route handlers; controller and handler metadata (path, method,
-  version, guards, custom keys) can be read through Nest's discovery services.
+  | Run | Files passed to `onTestRunStart` | `globTestSpecifications()` | Other signal |
+  | --- | --- | --- | --- |
+  | Full | All files | All files | None |
+  | File filter | The filtered files | All files | None |
+  | `-t` | All files | All files | `config.testNamePattern` |
+  | `--project` | The project's files | The project's files | None |
+  | `--shard` | The shard's files | All files | `config.shard` |
+
+- `--merge-reports` calls only `initialize` and `mergeReports` on the provider, never
+  `onTestRunStart` or `reportCoverage`. The wrapped `generateCoverage` results arrive
+  intact, and the merged V8 report equals the unsharded run's.
+- A TypeScript `routecov.config.ts` that imports another TypeScript module (extensionless,
+  with an `enum`) loads with Vite's `runnerImport(file, { configFile: false })` in every
+  case. `vitest.import()` fails once the project turns off Vite's built-in TypeScript
+  transform (`oxc: false`). Node's native `import()` fails, as it cannot load `.ts` on
+  22.12 or resolve extensionless imports. JavaScript configs load with all three. Vite
+  6.4 and 7 export the same `runnerImport` signature.
+
+### Verified Hapi behavior
+
+`compat/hapi` checks these on Hapi 20.2.2 and 21.4.14:
+
+- `server.table()` lists a route with several methods once per method, with lowercase
+  methods, `*` for wildcard-method routes and plugin prefixes included in `path`. It
+  does not list built-in special routes.
+- In the server `'response'` event, `request.route.method` and `.path` give the matched
+  route's method and template, and `request.response.statusCode` the final status. Boom
+  errors have already become responses by then. A HEAD request reports its GET route.
+- Built-in not-found responses, including those for malformed paths, come from a special
+  route with method `_special` and path `/{p*}`. An application's own catch-all route
+  keeps its real method.
+- `server.auth.lookup(route)` returns a route's effective auth: `false` for
+  `auth: false`, the route's settings merged with the default strategy, the default for
+  routes added before `server.auth.default()` (whose `settings.auth` is `undefined`),
+  and `null` when there is neither. Modes are `required`, `optional` and `try`; scopes
+  are in `access[].scope.selection`. Hapi 21's type declarations document it, and Hapi
+  20 has the same method.
+- A missing credential is rejected with 401 and a missing scope with 403.
+
+### Verified NestJS behavior
+
+`compat/nest-10` (Nest 10.2.10, `@nestjs/platform-express` 9.4.3, Express 4.18.2) and
+`compat/nest-12` (Nest 12.6.3, Express 5.3.0) run the same checks:
+
+- Nest registers each handler on the Express app's own router with its full path
+  (`app._router` on Express 4, `app.router` on Express 5). For `@All()`, Express 4's
+  `app.all()` flags every method in `http.METHODS` and Express 5 flags `_all`. Nest 12
+  rewrites legacy wildcards for Express 5 through the adapter's `normalizePath`
+  (`files/*` becomes `/files/{*path}`).
+- Middleware added with `app.use()` before `init()` reads `req.route.path` and the status
+  at `res` `'finish'`, including guard rejections (403) and exception responses (409).
+  A HEAD request matches its GET route. Middleware added after `init()` never sees a
+  matched request. A listener on the HTTP server's `'request'` event sees the same as
+  early middleware, whenever it is added.
+- Responses from routes on the app router have `req.baseUrl` `''`. Unmatched requests
+  differ by version. Nest 10 leaves `req.route` unset. Nest 12 with a global prefix
+  mounts a router at the prefix whose `*path` route answers 404, so `req.baseUrl` is the
+  prefix. It also adds an all-methods route at each path excluded from the prefix, to
+  answer method misses. Requests outside the prefix get no route.
+- `new DiscoveryService(app.get(ModulesContainer))` lists controllers without the app
+  importing `DiscoveryModule`, while `app.get(DiscoveryService)` throws. Both versions use
+  the same metadata keys: `path`, `method`, `__version__`, `__guards__`, and
+  `__module_path__` plus the container's `applicationId` for `RouterModule` paths.
+- Nest's `RoutePathFactory` reproduces every Express route that Nest registers for a
+  handler, with global prefix exclusions, URI versioning on controllers and handlers,
+  `RouterModule`, `@All()` and wildcards. It is fed that metadata and
+  `app.get(ApplicationConfig)`, followed by the adapter's `normalizePath` where it
+  exists. It is a deep import (`@nestjs/core/router/route-path-factory.js`) with the
+  same constructor and `create()` on both versions.
+- Routes added directly to the Express app appear on the router with no Nest handler.
+  Routes in a mounted Express router keep paths relative to the mount, and Express
+  stores the mount path only as a matcher.
+- Nest 12 is published as ESM; Nest 10 is CommonJS.
 
 ## Goals / Non-Goals
 
@@ -133,8 +204,9 @@ defined, and stores `routes` under the same project, environment and test-file k
 Vitest uses. Storing by that key makes watch-mode reruns replace earlier data (spec:
 vitest-integration). The base payload is opaque to routecov.
 
-`generateCoverage` returns `{ routecov: 1, base, routes }`, so blob files carry route
-data and `mergeReports` unwraps both halves.
+`generateCoverage` returns `{ routecov: 1, base, routes, run }`, where `run` is the run
+shape that full-run detection needs (D8). Blob files therefore carry route data and run
+shapes, and `mergeReports` unwraps both halves.
 
 Alternative considered: *one JSON file per worker in the coverage temp directory* (the
 earlier draft). Rejected because Vitest already provides this channel; files add
@@ -168,22 +240,32 @@ Discovery and attribution read the same framework structure, so the two sides al
 produce identical keys. Templates are kept in the framework's syntax (Hapi `{id}`,
 Express `:id`) and never normalized.
 
-- **Hapi:** discovery uses `server.table()`, expanded to one entry per method;
-  attribution uses `request.route` in the `'response'` event.
+- **Hapi:** discovery uses `server.table()`, which already lists one entry per method;
+  attribution uses `request.route` in the `'response'` event. Responses from the
+  built-in `_special` route are unmatched.
 - **NestJS on Express:** discovery walks the Express router after `init()`, with a small
   accessor for `app._router` (Express 4) and `app.router` (Express 5). Attribution uses
   a middleware added before `init()` that reads `req.route.path` on `res` `'finish'`.
   Reading at finish captures guard, pipe and filter outcomes; Nest interceptors would
   miss guard rejections because guards run before them.
-- A request with no matched route is recorded as unmatched, never guessed.
+- **Express methods:** an all-methods route (`_all` on Express 5, or every method in
+  `http.METHODS` on Express 4) is keyed `*`. A HEAD request on a route without HEAD is
+  keyed by its GET route, as Hapi does.
+- A request is recorded against a route only when its key is in the inventory, and for
+  Express only when `req.baseUrl` is `''`. Everything else is recorded as unmatched,
+  never guessed. This covers routes in mounted routers, such as Nest 12's `*path`
+  not-found route under the global prefix.
 - A request passing through two attached apps (such as a Hapi route proxying to NestJS)
   is recorded against both apps' routes. Both routes did run.
 
 Alternatives considered:
 
-- *Nest `DiscoveryService` metadata as the identity source*: rejected; it re-implements
-  Nest's path composition, which could disagree with the path Express matches. Metadata
-  is still read for auth posture (D5) and joined to Express routes.
+- *Nest `DiscoveryService` metadata as the identity source*: rejected; Express routes
+  added outside Nest would be missing, and any error in composing paths would change
+  keys. Metadata is still read for auth posture (D5) and joined to Express routes.
+- *Listen to the HTTP server's `'request'` event, which works whenever attached*:
+  deferred. Middleware also sees requests sent to the Express instance through a server
+  other than Nest's.
 - *OpenTelemetry `http.route`*: rejected; it adds a dependency, Express instrumentation
   is known to report `/`, and NestJS support is unconfirmed.
 - *OpenAPI document as the inventory*: rejected for the MVP; it needs a spec file and can
@@ -195,17 +277,24 @@ Each discovered route carries `auth: { posture, strategies?, scopes?, roles? }` 
 posture `public | optional | protected | unknown`. Policies and selectors read it
 (spec: route-coverage-policy).
 
-- **Hapi:** posture comes from the route's effective auth settings, including the server
-  default strategy. `false` is public, modes `optional`/`try` are optional, and
-  `required` is protected. Strategies and `access.scope` are copied.
-- **NestJS:** discovery services list controllers and handlers. For each handler the
-  adapter computes its registered path (global prefix, module path, controller path,
-  version, handler path) and joins it to exactly one Express route. Any handler or
-  Express route left unmatched fails discovery, so a wrong path calculation never mislabels
-  posture. A handler is protected when it or its controller has guards metadata or an
-  auth key given at attach, such as `roles`. A public key given at attach,
-  such as `isPublic`, makes it public. With `globalAuth: true` (global guards can't be
-  read per route), routes are protected unless public-keyed.
+- **Hapi:** posture comes from `server.auth.lookup(route)`, which applies the server
+  default strategy. `false` or `null` is public, modes `optional`/`try` are optional,
+  and `required` is protected. Strategies and `access.scope` are copied.
+- **NestJS:** `DiscoveryService`, built from `ModulesContainer` so the app needs no
+  `DiscoveryModule`, lists controllers and handlers. For each handler the adapter
+  computes its registered paths with Nest's own `RoutePathFactory` and the application
+  config, applies the HTTP adapter's `normalizePath` where present, and joins each path
+  to exactly one Express route. A path that joins to none fails discovery, naming the
+  controller and handler, so a wrong path calculation never mislabels posture. A
+  handler is protected when it or its controller has guards metadata or an auth key
+  given at attach, such as `roles`. A public key given at attach, such as
+  `isPublic`, makes it public. With `globalAuth: true` (global guards can't be read per
+  route), routes are protected unless public-keyed.
+- **Express routes without a Nest handler** were added to the Express app directly and
+  get posture `unknown`. The exception is an all-methods route at a path excluded from
+  the global prefix: Nest 12 adds those to answer method misses, so they are not listed.
+  Routes inside mounted Express routers are not listed, because Express keeps no mount
+  path string. Their responses are unmatched (D4).
 - An adapter that cannot read the settings reports `unknown`, which the public-route
   policy treats as needing an allowlist entry, never as public.
 
@@ -267,13 +356,26 @@ Selectors are strings (`METHOD template`, `*` method, trailing `/**`) with optio
 `app` and `auth`, or predicate functions over the route and its auth details. Config is
 validated in the provider's `initialize`, before tests run.
 
+The provider and the CLI load the file with Vite's `runnerImport(file, { configFile:
+false })`. It compiles TypeScript with Vite's built-in transform and ignores the
+project's Vite config. Loading therefore works when a project replaces that transform
+with its own plugin. Aliases and plugins from the project's config
+do not apply to the config file or its imports, so those imports cannot rely on
+decorator metadata or path aliases. `vite` is an optional peer with Vitest 5's own range
+(`^6.4.0 || ^7.0.0 || ^8.0.0`).
+
 Adapter options are passed when attaching, not in this file, because adapters run in
 workers and Vitest passes no custom options to them. A shared test helper typically calls
 `attachNest(app, { name: 'nest', authKeys: ['roles'] })` once.
 
-Alternatives considered: *a Vitest plugin that writes coverage options*. Deferred as
-convenience sugar. It would still need this file or another channel to reach the
-provider.
+Alternatives considered:
+
+- *A Vitest plugin that writes coverage options*: deferred as convenience sugar. It
+  would still need this file or another channel to reach the provider.
+- *Load the file with `vitest.import()`*: rejected; it runs through the project's
+  transform pipeline and fails when the project turns off Vite's TypeScript transform.
+- *Node's native `import()` with type stripping*: rejected; Node 22.12 cannot load
+  `.ts` files, and no Node version resolves extensionless TypeScript imports.
 
 ### D8. Reports, policies and full-run detection
 
@@ -284,8 +386,11 @@ never touch source results.
 
 A run is full when the files passed to `onTestRunStart` equal
 `vitest.globTestSpecifications()` for the selected projects, no test name pattern is
-set, no shard is set, and `allTestsRun` is not false. A merged shard report is full
-when every shard's file list together equals the selected projects' files. Coverage-gap
+set, no shard is set, and `allTestsRun` is not false. `--merge-reports` calls neither
+`onTestRunStart` nor `reportCoverage` on the provider, so each shard records its run
+shape (files run, files of the selected projects, test name pattern, shard) in its
+`generateCoverage` result (D2). A merged report is full when no shard had a test name
+pattern and the shards' files together equal the selected projects' files. Coverage-gap
 policies (baseline, unmet expectations, stale config) run only on full runs. The
 public-route policy depends only on discovery, so it runs on every run.
 
@@ -321,9 +426,11 @@ scope.
 - [Framework internals change, e.g. the Express router stack between 4 and 5] → Each
   adapter checks the framework version at attach and fails clearly outside the tested
   range. CI runs adapter tests on the oldest supported and the latest major.
-- [Nest path computation for auth metadata disagrees with registered paths] → The join
-  must be exact in both directions or discovery fails (D5). Tests cover global prefix,
-  versioning and `RouterModule` on Nest 10 and 12.
+- [The NestJS join relies on Nest internals: the deep-imported `RoutePathFactory`,
+  metadata keys, and the not-found routes Nest 12 adds] → A handler path that joins to
+  no Express route fails discovery, never mislabels posture (D5). The `compat/nest-10`
+  and `compat/nest-12` suites cover global prefix exclusions, versioning, `RouterModule`,
+  `@All()` and wildcards in CI.
 - [Supporting two majors per framework doubles the test matrix] → The matrix is limited
   to the oldest supported and the latest major. Majors in between (Nest 11) are
   declared in peer ranges but tested only on demand.
@@ -358,11 +465,5 @@ runs the base provider exactly as before.
 
 ## Open Questions
 
-- How the provider loads a TypeScript `routecov.config.ts` in Vitest 5's main process:
-  through Vitest's module loading, or Node's native type stripping (on by default from
-  Node 22.18). A project's config can need its own TypeScript compiler (decorator
-  metadata), so loading must not depend on the project's Vite plugin. Task 2.5 settles
-  this; JS and MJS config files work regardless.
-- License (MIT or Apache-2.0). It does not affect the design; task 1.1 records it.
 - Web coverage scope (backend routes from web e2e, or frontend page routes). It affects
   only the roadmap after this change.

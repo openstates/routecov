@@ -6,7 +6,7 @@
   README note that the code is clean-room.
 - [ ] 1.2 Reserve the `routecov` npm name (placeholder publish or scope); verify
   `npm view routecov` returns the placeholder.
-- [ ] 1.3 Scaffold the package: TypeScript, ESM-only with no top-level await, subpath
+- [x] 1.3 Scaffold the package: TypeScript, ESM-only with no top-level await, subpath
   exports (`.`, `./vitest/v8`, `./vitest/istanbul`, `./hapi`, `./nestjs`) with matching
   `typesVersions`, a `routecov` bin, and optional peer dependencies per design D9; verify
   `npm pack --dry-run` lists every entry point and a CommonJS fixture can `require()`
@@ -19,12 +19,12 @@
 
 ## 2. Verify design assumptions
 
-- [ ] 2.1 Spike the Vitest pipeline: in a fixture project on Vitest 5.1.2, a throwaway
+- [x] 2.1 Spike the Vitest pipeline: in a fixture project on Vitest 5.1.2, a throwaway
   custom provider wraps `@vitest/coverage-v8`, and a module imported by a test writes to
   `globalThis[Symbol.for('routecov.recorder')]`; verify the data reaches
   `onAfterSuiteRun` with `forks` and `threads`, with `isolate` on and off, and that V8
   source reports are unchanged. Keep the fixture for group 4.
-- [ ] 2.2 Spike Vitest run shapes on the same fixture: record what `onTestRunStart` and
+- [x] 2.2 Spike Vitest run shapes on the same fixture: record what `onTestRunStart` and
   `globTestSpecifications()` return for a full run, a file filter, `-t`, `--project`
   and `--shard`, and confirm a wrapped `generateCoverage` result survives the blob
   reporter and `--merge-reports`; verify the findings are recorded in design.md Context.
@@ -36,10 +36,10 @@
   Include whether Nest metadata joins exactly to Express routes (design D5), and how
   routes registered on Express outside Nest controllers appear; verify the spike test
   passes in CI on both stacks.
-- [ ] 2.5 Spike how `routecov.config.{ts,mts,js,mjs}` is loaded in Vitest 5's main
+- [x] 2.5 Spike how `routecov.config.{ts,mts,js,mjs}` is loaded in Vitest 5's main
   process (design Open Questions); verify the spike provider loads a TS config that
   imports another TS module, a JS config, and no config.
-- [ ] 2.6 Checkpoint: update design.md with the verified versions and findings from 2.1
+- [x] 2.6 Checkpoint: update design.md with the verified versions and findings from 2.1
   to 2.5, and revise the design and specs wherever an assumption failed; verify
   `openspec validate route-aware-api-coverage --strict` passes and design.md has no
   unverified items left.

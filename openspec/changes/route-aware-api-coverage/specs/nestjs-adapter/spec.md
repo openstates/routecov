@@ -36,7 +36,9 @@ called before the application is initialized and SHALL fail with a clear error o
 
 The system SHALL discover routes with the full path NestJS registers on Express,
 including the global prefix, URI versioning and module path prefixes, on both Express 4
-and Express 5.
+and Express 5. It SHALL NOT discover routes that NestJS adds to answer requests no
+handler matches, or routes inside mounted Express routers; requests to them SHALL be
+reported as unmatched.
 
 #### Scenario: Global prefix and parameter
 
@@ -52,12 +54,28 @@ and Express 5.
 - **WHEN** the application is attached and initialized
 - **THEN** the inventory contains `GET /api/v2/users/:id`
 
+#### Scenario: Route excluded from the global prefix
+
+- **GIVEN** global prefix `v2` excluding `health`, and a controller `health` with a
+  `GET` handler
+- **WHEN** the application is attached and initialized
+- **THEN** the inventory contains `GET /health` and no other route for `/health`
+- **AND** a `POST /health` request is reported as unmatched
+
+#### Scenario: Route in a mounted Express router
+
+- **WHEN** the application mounts an Express router at `/mounted` with a
+  `GET /thing/:id` route
+- **THEN** the inventory contains no route for it, and a request to
+  `/mounted/thing/3` is reported as unmatched
+
 ### Requirement: Report NestJS auth posture
 
 The system SHALL mark a route `protected` when its handler or controller declares guards
 or carries a metadata key given as an auth key when attaching, and `public` when it
 carries a given public key or none of these. Global guards SHALL be declared when
-attaching, since they cannot be read per route.
+attaching, since they cannot be read per route. A route added to Express outside NestJS
+controllers SHALL be `unknown`.
 
 #### Scenario: Custom role decorator
 
@@ -71,6 +89,11 @@ attaching, since they cannot be read per route.
   a public metadata key
 - **WHEN** one handler carries `isPublic` metadata and another carries none
 - **THEN** the first route is `public` and the second is `protected`
+
+#### Scenario: Route added outside NestJS
+
+- **WHEN** the application registers `GET /legacy/:id` directly on its Express instance
+- **THEN** the inventory contains `GET /legacy/:id` with posture `unknown`
 
 #### Scenario: Metadata cannot be matched to a registered route
 
