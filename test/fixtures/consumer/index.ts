@@ -7,3 +7,5 @@ import * as vitestIstanbul from 'routecov/vitest/istanbul';
 import * as vitestV8 from 'routecov/vitest/v8';
 
 export const entryPoints = [root, hapi, nestjs, vitestIstanbul, vitestV8];
+
+export const otherTenantHeaders: Record<string, string> = { ...root.caseHeader('other-tenant') };
