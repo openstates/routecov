@@ -1,0 +1,57 @@
+schema: spec-driven
+
+context: |
+  routecov is an open-source JavaScript/TypeScript coverage tool. It keeps standard
+  source coverage (statements, lines, functions, branches) from an existing engine and
+  adds API route coverage: which framework routes tests exercised, which response
+  outcomes (success, validation, 401, 403, 404, 5xx) and which declared test cases (for
+  example "other-tenant") they observed. Pre-release; no code yet.
+
+  Every feature must stay generic; project-specific rules belong in each project's
+  routecov config, never in routecov.
+
+  Principles every change must keep:
+  - Extend an existing coverage engine (Vitest's V8 or Istanbul provider). Never
+    reimplement source instrumentation.
+  - Route identity comes from the framework's own route table and matched route. Never
+    infer a route by matching a concrete request URL against templates.
+  - Route coverage is a separate dimension. Never mix route counts into source coverage
+    totals or thresholds.
+  - Fail loudly. Discovery, attribution and merge problems are run errors, never silently
+    partial results.
+  - A route hit proves a response was observed, not that authorization, tenant isolation
+    or business rules were tested. Status codes never imply a test case; cases are
+    declared by tests. Reports must not overstate.
+  - Every failing policy is opt-in.
+
+  Constraints:
+  - Clean-room implementation: build only from public framework APIs and these specs,
+    and copy no code from other codebases.
+  - Node.js ^22.12 || ^24 || >=26 (Vitest 5's range). TypeScript, published as ESM.
+  - Published type declarations must compile for consumers on TypeScript 4.7 with
+    `moduleResolution: "node"` as well as current TypeScript with `node16`/`bundler`.
+  - Supported frameworks: Hapi 20 and 21; NestJS 10 to 12 on Express 4 or 5.
+  - One npm package, `routecov`, with a subpath export per integration. Test runners,
+    coverage providers and web frameworks are optional peer dependencies, never bundled.
+  - Verify external APIs (Vitest provider interface, framework internals) against the
+    installed package before relying on them, and name the verified version in design.md.
+
+  Roadmap after the MVP change (route-aware-api-coverage), as separate changes in order:
+  Express and Fastify adapters (including NestJS on Fastify); out-of-process server
+  collection; Jest integration; HTML and Markdown (CI summary) reports. Web coverage is
+  undecided: backend routes exercised by web e2e tests (builds on out-of-process
+  collection) or frontend page routes (a client-router adapter).
+
+rules:
+  proposal:
+    - List work deferred to later changes so reviewers do not read its absence as a gap.
+  specs:
+    - Scenarios must be observable from a test run, its exit status, or report output.
+  design:
+    - For each external API relied on, name the package version it was verified against,
+      or mark it unverified with a task that verifies it.
+  tasks:
+    - Every framework adapter task group includes fixture-app tests for prefixes,
+      parameters, overlapping templates, auth/validation rejections and unmatched requests.
+    - Adapter and integration tests run against the oldest and the latest supported major
+      of each framework.
