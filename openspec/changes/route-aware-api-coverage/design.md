@@ -107,9 +107,23 @@ wraps `@vitest/coverage-v8`, on Node 22.12, 24 and 26 with Vite 8.4.1:
   `auth: false`, the route's settings merged with the default strategy, the default for
   routes added before `server.auth.default()` (whose `settings.auth` is `undefined`),
   and `null` when there is neither. Modes are `required`, `optional` and `try`; scopes
-  are in `access[].scope.selection`. Hapi 21's type declarations document it, and Hapi
-  20 has the same method.
+  are in `access[].scope.selection`. Both versions expose the method on `server.auth`
+  at runtime, but neither Hapi 21's bundled declarations nor `@types/hapi__hapi` 20.0.13
+  declare it; they mention it only in the comment on `server.auth.default()`.
 - A missing credential is rejected with 401 and a missing scope with 403.
+
+The Hapi adapter's tests in `test/hapi` also check these on the same two versions:
+
+- Scope prefixes are stored separately: `scope: ['a', '+b', '!c']` becomes
+  `{ selection: ['a'], required: ['b'], forbidden: ['c'] }`, and a rule without scopes
+  has `scope: false`.
+- A failing validation function responds with 400.
+- A response sent by an `onRequest` extension that takes over the request, before
+  routing, comes from the `_special` route.
+- When Hapi has detected that the client disconnected, the `'response'` event's
+  `request.response` is a Boom "Request aborted" error (output status 499) with no
+  `statusCode`, not `null` as Hapi's API reference describes. A response written before
+  Hapi notices the disconnect is reported with its normal status.
 
 ### Verified NestJS behavior
 
@@ -303,7 +317,9 @@ posture `public | optional | protected | unknown`. Policies and selectors read i
 
 - **Hapi:** posture comes from `server.auth.lookup(route)`, which applies the server
   default strategy. `false` or `null` is public, modes `optional`/`try` are optional,
-  and `required` is protected. Strategies and `access.scope` are copied.
+  and `required` is protected. Strategies are copied, and so are the scopes of every
+  access rule, with Hapi's `+` (required) and `!` (forbidden) prefixes restored. When
+  `lookup()` throws or returns an unrecognized mode, the posture is `unknown`.
 - **NestJS:** `DiscoveryService`, built from `ModulesContainer` so the app needs no
   `DiscoveryModule`, lists controllers and handlers. For each handler the adapter
   computes its registered paths with Nest's own `RoutePathFactory` and the application
@@ -436,6 +452,13 @@ For TypeScript consumers on `moduleResolution: "node"`, which ignores
 declarations. Declarations are checked to parse and type-check under TypeScript 4.7.
 CI type-checks consumer fixtures on TypeScript 4.7 with `node` resolution and on current
 TypeScript with `node16` and `bundler` resolution.
+
+Adapter entry points describe framework objects with small structural types instead of
+importing the framework's types, so their declarations compile without those types
+installed. Hapi 20 ships no declarations, and neither Hapi version declares
+`server.auth.lookup()`, so the Hapi type leaves it out and `attachHapi()` checks for it
+at runtime. The repository's type check confirms that servers typed with Hapi 21's
+declarations and with `@types/hapi__hapi` 20 are accepted.
 
 Alternatives considered: *a monorepo of `@routecov/*` packages*. Deferred until adapters
 need independent release cycles. *A dual CJS/ESM build*. Rejected as unnecessary on the
