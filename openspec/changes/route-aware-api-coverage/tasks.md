@@ -73,38 +73,38 @@
 
 ## 4. Vitest integration
 
-- [ ] 4.1 Implement the wrapper's worker hooks: create the recorder in `startCoverage`,
+- [x] 4.1 Implement the wrapper's worker hooks: create the recorder in `startCoverage`,
   return `{ routecov: 1, base, routes }` from `takeCoverage`, delegate `stopCoverage`;
   verify unit tests with a fake base module, including a base that returns `undefined`.
-- [ ] 4.2 Implement the wrapper provider: delegate every required and optional
+- [x] 4.2 Implement the wrapper provider: delegate every required and optional
   `CoverageProvider` method, unwrap payloads in `onAfterSuiteRun`, combine
   `generateCoverage` results, compose `name` and `version`; verify unit tests that each
   method reaches the fake base with unchanged arguments.
-- [ ] 4.3 Add the `routecov/vitest/v8` and `routecov/vitest/istanbul` entry points:
+- [x] 4.3 Add the `routecov/vitest/v8` and `routecov/vitest/istanbul` entry points:
   resolve the base package from the project root, fail clearly when it is missing, and
   repeat Vitest's two provider-name guards; verify tests for missing base, V8 in browser
   mode and Istanbul with `viteModuleRunner: false`.
-- [ ] 4.4 In `reportCoverage` and `mergeReports`, run base reporting first, then write the
+- [x] 4.4 In `reportCoverage` and `mergeReports`, run base reporting first, then write the
   aggregated route data to `routecov.json` (provisional format until 8.1); verify a real
   Vitest run on the 2.1 fixture writes both the V8 reports and the route data.
-- [ ] 4.5 Implement full-run detection per design D8 (`onTestRunStart` files vs
+- [x] 4.5 Implement full-run detection per design D8 (`onTestRunStart` files vs
   `globTestSpecifications()`, test name pattern, shard, merged shards) and record it in
   the run metadata; verify integration tests where a file filter, `-t` and one shard are
   partial, and `--project integration` and two merged shards are full.
-- [ ] 4.6 Add integration tests that run the fixture once per base provider; verify
+- [x] 4.6 Add integration tests that run the fixture once per base provider; verify
   source coverage reports are byte-identical to a plain-provider run apart from
   timestamps, and source threshold failures behave the same.
-- [ ] 4.7 Add integration tests for `forks` and `threads` pools, `isolate: false`, and a
+- [x] 4.7 Add integration tests for `forks` and `threads` pools, `isolate: false`, and a
   TypeScript fixture with two projects, forks, isolate, no file parallelism and a
   `ts.transpileModule` Vite plugin; verify each matches its vitest-integration scenario.
-- [ ] 4.8 Add integration tests for a watch-mode rerun and two shards merged with
+- [x] 4.8 Add integration tests for a watch-mode rerun and two shards merged with
   `--merge-reports`; verify rerun data replaces earlier data and the merged route data
   matches an unsharded run.
-- [ ] 4.9 Add integration tests for a failing base provider, a throwing discovery
+- [x] 4.9 Add integration tests for a failing base provider, a throwing discovery
   callback, a run without `--coverage`, and a run with the plain `@vitest/coverage-v8`
   provider while tests attach apps; verify the first two fail without writing route
   data and the last two leave no route data.
-- [ ] 4.10 Write `docs/vitest.md` with V8 and Istanbul setup, including projects; verify
+- [x] 4.10 Write `docs/vitest.md` with V8 and Istanbul setup, including projects; verify
   the documented config is the one used by the integration fixtures.
 
 ## 5. Hapi adapter
