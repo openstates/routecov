@@ -102,6 +102,8 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^22.20.7",
+    "@vitest/coverage-istanbul": "^5.1.2",
+    "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.16.0",
     "globals": "^17.15.0",
     "typescript": "~6.0.3",
