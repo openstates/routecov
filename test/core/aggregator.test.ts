@@ -143,4 +143,60 @@ describe('run aggregator', () => {
       errors: [],
     });
   });
+
+  it('records a failed suite in place of its data, and forgets the failure when the suite is rerun', () => {
+    const aggregator = new RunAggregator();
+    aggregator.add(suite('test/users.test.ts'), drained({ requests: [usersRequest(1)] }));
+
+    aggregator.addFailure(suite('test/users.test.ts'), 'route discovery failed');
+
+    expect(aggregator.summarize().requests).toEqual([]);
+    expect(aggregator.failures()).toEqual([{ testFiles: ['test/users.test.ts'], message: 'route discovery failed' }]);
+
+    aggregator.add(suite('test/users.test.ts'), drained({ requests: [usersRequest(1)] }));
+
+    expect(aggregator.failures()).toEqual([]);
+    expect(aggregator.summarize().requests).toHaveLength(1);
+  });
+});
+
+describe('run aggregator snapshots', () => {
+  it('summarize the same in a new aggregator, with each inventory stored once', () => {
+    const aggregator = new RunAggregator();
+    aggregator.add(suite('test/a.test.ts'), drained({ requests: [usersRequest(1)] }));
+    aggregator.add(suite('test/b.test.ts'), drained({ inventory: { fingerprint: 'users-health', routes: null } }));
+    aggregator.addFailure(suite('test/c.test.ts'), 'route discovery failed');
+    const snapshot: unknown = JSON.parse(JSON.stringify(aggregator.snapshot()));
+    const restored = new RunAggregator();
+
+    restored.addSnapshot(snapshot);
+
+    expect(aggregator.snapshot().inventories).toEqual([{ fingerprint: 'users-health', routes: [USERS, HEALTH] }]);
+    expect(restored.summarize()).toEqual(aggregator.summarize());
+    expect(restored.failures()).toEqual(aggregator.failures());
+  });
+
+  it('combine two shards into the result of one unsharded run', () => {
+    const unsharded = new RunAggregator();
+    const firstShard = new RunAggregator();
+    const secondShard = new RunAggregator();
+    unsharded.add(suite('test/a.test.ts'), drained({ requests: [usersRequest(1)] }));
+    unsharded.add(suite('test/b.test.ts'), drained({ requests: [usersRequest(2, 404)] }));
+    firstShard.add(suite('test/a.test.ts'), drained({ requests: [usersRequest(1)] }));
+    secondShard.add(suite('test/b.test.ts'), drained({ requests: [usersRequest(2, 404)] }));
+    const merged = new RunAggregator();
+
+    merged.addSnapshot(firstShard.snapshot());
+    merged.addSnapshot(secondShard.snapshot());
+
+    expect(merged.summarize()).toEqual(unsharded.summarize());
+  });
+
+  it('reject a malformed snapshot with the field that cannot be read', () => {
+    const aggregator = new RunAggregator();
+
+    expect(() => aggregator.addSnapshot({ inventories: [], suites: [{ projectName: 'unit' }], failures: [] })).toThrow(
+      'routecov: stored route data cannot be read: snapshot.suites[0].environment is not a string.',
+    );
+  });
 });

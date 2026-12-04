@@ -78,14 +78,14 @@ export class MalformedRouteDataError extends Error {
 
 const AUTH_POSTURES: readonly AuthPosture[] = ['public', 'optional', 'protected', 'unknown'];
 
-function readRecord(value: unknown, path: string): Record<string, unknown> {
+export function readRecord(value: unknown, path: string): Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     throw new MalformedRouteDataError(path, 'an object');
   }
   return value as Record<string, unknown>;
 }
 
-function readString(value: unknown, path: string): string {
+export function readString(value: unknown, path: string): string {
   if (typeof value !== 'string') {
     throw new MalformedRouteDataError(path, 'a string');
   }
@@ -106,7 +106,7 @@ function readStatus(value: unknown, path: string): number {
   return value as number;
 }
 
-function readArray<T>(value: unknown, path: string, readItem: (item: unknown, itemPath: string) => T): T[] {
+export function readArray<T>(value: unknown, path: string, readItem: (item: unknown, itemPath: string) => T): T[] {
   if (!Array.isArray(value)) {
     throw new MalformedRouteDataError(path, 'an array');
   }
