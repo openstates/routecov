@@ -109,18 +109,18 @@
 
 ## 5. Hapi adapter
 
-- [ ] 5.1 Implement `routecov/hapi` attach with optional app name, a version check for
+- [x] 5.1 Implement `routecov/hapi` attach with optional app name, a version check for
   20 and 21, and discovery from the route table; verify fixture tests on both versions
   for plugin prefix `/v1`, a route with several methods, method `*`, routes added after
   attach, and an unsupported version.
-- [ ] 5.2 Implement Hapi auth posture; verify fixture tests for a server default
+- [x] 5.2 Implement Hapi auth posture; verify fixture tests for a server default
   strategy, `auth: false`, modes `optional` and `try`, a scope requirement, and a route
   whose auth settings cannot be read reported as `unknown`.
-- [ ] 5.3 Implement Hapi response attribution, unmatched detection and case recording;
+- [x] 5.3 Implement Hapi response attribution, unmatched detection and case recording;
   verify fixture tests with `server.inject`, run through the routecov provider, for path
   params, overlapping `/users/{id}` and `/users/me`, 401 from auth, 403 from scope, 400
   from validation, 500 from a throwing handler, an unmatched 404, and a declared case.
-- [ ] 5.4 Write `docs/adapters/hapi.md`; verify its example is the fixture test setup.
+- [x] 5.4 Write `docs/adapters/hapi.md`; verify its example is the fixture test setup.
 
 ## 6. NestJS adapter
 
