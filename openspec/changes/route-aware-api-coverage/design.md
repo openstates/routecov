@@ -49,7 +49,15 @@ Verified against `vitest`, `@vitest/coverage-v8` and `@vitest/coverage-istanbul`
   so route options cannot be typed inside `test.coverage`.
 - Vitest checks `provider === 'v8' | 'istanbul'` only for configuration guards (V8 with
   browser mode; Istanbul with `experimental.viteModuleRunner: false`). A custom provider
-  bypasses those guards.
+  bypasses those guards. For browser-mode projects Vitest loads the custom module inside
+  the browser.
+- After `initialize`, Vitest replaces `vitest.config.coverage` with the provider's
+  `resolveOptions()` result. The root project shares that config object, so its workers
+  load whichever module the returned `provider` names; named projects keep their own
+  resolved options.
+- Neither the worker's `onAfterSuiteRun` RPC call nor the main process's call to the
+  provider's `onAfterSuiteRun` is awaited, so an error thrown there does not reliably
+  fail the run.
 - Both built-in packages declare `vitest` as an exact-version peer dependency
   (`5.1.2`).
 
@@ -177,10 +185,17 @@ base is chosen by module path because worker hooks receive no custom options.
   `getModuleCacheData`, `restoreModuleCacheData` and `version` delegated. The wrapper's
   `version` combines the base and routecov versions, because Vitest uses it in the
   transform cache key.
-- The wrapper repeats the two provider-name guards Vitest skips for custom providers.
+- The wrapper repeats Vitest's Istanbul guard for `experimental.viteModuleRunner:
+  false`. It rejects browser mode in every project, which also covers Vitest's V8 guard,
+  because the recorder cannot run inside the browser.
 - The wrapper's `name` is `routecov+v8` or `routecov+istanbul`; Vitest prints it.
-- The base package is resolved from the project root, never bundled, so it always
-  matches the project's exact Vitest version.
+- `resolveOptions()` returns the base provider's options with `provider: 'custom'`
+  kept. With the base's own name there, the root project's workers would load the base
+  module directly and record no routes; a run without `projects` confirms this.
+- The base package is never bundled. routecov imports it by name on first use; as an
+  optional peer dependency it resolves to the project's installed copy, which matches
+  the project's Vitest version. When it is missing, the run fails with the package name
+  and the Vitest version to install.
 
 Alternatives considered:
 
@@ -205,8 +220,11 @@ Vitest uses. Storing by that key makes watch-mode reruns replace earlier data (s
 vitest-integration). The base payload is opaque to routecov.
 
 `generateCoverage` returns `{ routecov: 1, base, routes, run }`, where `run` is the run
-shape that full-run detection needs (D8). Blob files therefore carry route data and run
-shapes, and `mergeReports` unwraps both halves.
+shape that full-run detection needs (D8). `routes` is a snapshot of the stored per-suite
+data, with each inventory stored once by fingerprint, plus any collection failures. Blob
+files therefore carry route data and run shapes. `mergeReports` unwraps both halves and
+adds every shard's suites to one aggregator, so a merged report is combined exactly as
+an unsharded one.
 
 Alternative considered: *one JSON file per worker in the coverage temp directory* (the
 earlier draft). Rejected because Vitest already provides this channel; files add
@@ -230,6 +248,12 @@ them one shared recorder.
   counts and errors, then clears all of them. Discovery runs at the end of each test
   file, so routes registered after attaching are included. Any error fails the run in
   the main process with the test files named.
+- Errors are sent, not thrown, because Vitest does not await the calls that deliver
+  the payload. A drain error travels as `{ routecov: 1, base, error }`, so the base
+  provider still receives its source coverage. The provider stores it, and any
+  unreadable payload, as a failure for that suite. After the base provider reports,
+  failures and request errors are printed, the exit code is set to 1 as Vitest's
+  thresholds do, and `routecov.json` is not written.
 
 Alternative considered: *a module-level singleton*. Rejected because of the
 duplicate-instance problem above.

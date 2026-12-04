@@ -1,6 +1,7 @@
-// Throwaway coverage provider for verifying design D1-D3 and D8 against real Vitest runs.
-// It wraps @vitest/coverage-v8 the way routecov's provider will, and logs what Vitest
-// passes it to the file named by SPIKE_LOG. Group 4 replaces it with routecov's provider.
+// Minimal coverage provider for verifying design D1-D3 and D8 against real Vitest runs.
+// It wraps @vitest/coverage-v8 the way routecov's provider in src/vitest does, and logs
+// what Vitest passes it to the file named by SPIKE_LOG, so the Vitest behavior the design
+// relies on stays checked independently of routecov's implementation.
 import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
