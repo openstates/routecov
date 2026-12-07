@@ -1,45 +1,55 @@
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
+import { defaultPolicies, expectedRoute } from './expected-report.js';
 import { createWorkDirectory, hasRouteReport, readRouteReport, routeData, runVitest } from './run-vitest.js';
 
 const work = createWorkDirectory();
 const USERS_TEST = 'test/users.test.js';
 const ERRORS_TEST = 'test/errors.test.js';
+const PUBLIC = { posture: 'public' };
 const PROTECTED = { posture: 'protected', strategies: ['token'] };
-
-function request(method: string, template: string, status: number, testFile: string, cases: string[] = []) {
-  return { app: 'api', method, template, status, cases, count: 1, testFiles: [testFile] };
-}
 
 // Route data that a full run of the hapi-app fixture records, without run metadata.
 const HAPI_APP_ROUTE_DATA = {
-  provisional: true,
-  applications: [{ adapter: 'hapi', app: 'api' }],
-  inventory: [
-    { app: 'api', method: 'GET', template: '/crash', auth: { posture: 'public' } },
-    { app: 'api', method: 'GET', template: '/health', auth: { posture: 'public' } },
-    { app: 'api', method: 'POST', template: '/users', auth: PROTECTED },
-    { app: 'api', method: 'GET', template: '/users/me', auth: PROTECTED },
-    { app: 'api', method: 'DELETE', template: '/users/{id}', auth: { ...PROTECTED, scopes: ['admin'] } },
-    { app: 'api', method: 'GET', template: '/users/{id}', auth: PROTECTED },
-    { app: 'api', method: 'GET', template: '/v1/reports', auth: PROTECTED },
+  schemaVersion: 1,
+  totals: { discovered: 7, exercised: 6, notExercised: 1, exempt: 0, requests: 9 },
+  applications: [
+    { app: 'api', adapters: ['hapi'], routes: { discovered: 7, exercised: 6, notExercised: 1, exempt: 0 }, labels: [] },
   ],
-  requests: [
-    request('GET', '/crash', 500, ERRORS_TEST),
-    request('GET', '/health', 200, ERRORS_TEST),
-    request('POST', '/users', 201, USERS_TEST),
-    request('POST', '/users', 400, USERS_TEST),
-    request('GET', '/users/me', 200, USERS_TEST),
-    request('DELETE', '/users/{id}', 403, USERS_TEST),
-    request('GET', '/users/{id}', 200, USERS_TEST),
-    request('GET', '/users/{id}', 401, USERS_TEST),
-    request('GET', '/users/{id}', 404, USERS_TEST, ['other-tenant']),
+  routes: [
+    expectedRoute('GET', '/crash', PUBLIC, { statuses: [[500, 'server-error']], testFiles: [ERRORS_TEST] }),
+    expectedRoute('GET', '/health', PUBLIC, { statuses: [[200, 'success']], testFiles: [ERRORS_TEST] }),
+    expectedRoute('POST', '/users', PROTECTED, {
+      statuses: [
+        [201, 'success'],
+        [400, 'validation'],
+      ],
+      testFiles: [USERS_TEST],
+    }),
+    expectedRoute('GET', '/users/me', PROTECTED, { statuses: [[200, 'success']], testFiles: [USERS_TEST] }),
+    expectedRoute('DELETE', '/users/{id}', { ...PROTECTED, scopes: ['admin'] }, {
+      statuses: [[403, 'forbidden']],
+      testFiles: [USERS_TEST],
+    }),
+    expectedRoute('GET', '/users/{id}', PROTECTED, {
+      statuses: [
+        [200, 'success'],
+        [401, 'unauthenticated'],
+        [404, 'not-found'],
+      ],
+      cases: [{ name: 'other-tenant', status: 404, count: 1 }],
+      testFiles: [USERS_TEST],
+    }),
+    expectedRoute('GET', '/v1/reports', PROTECTED),
   ],
   unmatched: {
     total: 1,
     examples: [{ app: 'api', method: 'GET', path: '/missing', status: 404, count: 1, testFiles: [ERRORS_TEST] }],
   },
-  errors: [],
+  policies: defaultPolicies([
+    { method: 'GET', template: '/crash', posture: 'public' },
+    { method: 'GET', template: '/health', posture: 'public' },
+  ]),
 };
 
 afterAll(() => work.remove());

@@ -1,11 +1,13 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
+import { defaultPolicies, expectedRoute } from './expected-report.js';
 import { createWorkDirectory, hasRouteReport, readRouteReport, routeData, runVitest } from './run-vitest.js';
 
 const work = createWorkDirectory();
 const USERS_TEST = 'test/users.test.ts';
 const ERRORS_TEST = 'test/errors.test.ts';
+const PUBLIC = { posture: 'public' };
 const PROTECTED = { posture: 'protected' };
 const ADMIN_ONLY = { posture: 'protected', roles: ['admin'] };
 
@@ -22,43 +24,48 @@ const STACKS: ReadonlyArray<{ readonly stack: string; readonly env: Record<strin
   { stack: 'nest-12', env: { FIXTURE_NEST_VERSION: '12.6.3' } },
 ];
 
-function request(method: string, template: string, status: number, testFile: string, cases: string[] = []) {
-  return { app: 'api', method, template, status, cases, count: 1, testFiles: [testFile] };
-}
-
 // Route data that a full run of the nest-app fixture records, without run metadata. Nest
 // 12's not-found routes for /health and under /v2 are not listed.
 const NEST_APP_ROUTE_DATA = {
-  provisional: true,
-  applications: [{ adapter: 'nestjs', app: 'api' }],
-  inventory: [
-    { app: 'api', method: 'GET', template: '/health', auth: { posture: 'public' } },
-    { app: 'api', method: 'GET', template: '/legacy/status', auth: { posture: 'unknown' } },
-    { app: 'api', method: 'GET', template: '/v2/admin/reports', auth: ADMIN_ONLY },
-    { app: 'api', method: 'GET', template: '/v2/crash', auth: { posture: 'public' } },
-    { app: 'api', method: 'POST', template: '/v2/users', auth: PROTECTED },
-    { app: 'api', method: 'DELETE', template: '/v2/users/:id', auth: ADMIN_ONLY },
-    { app: 'api', method: 'GET', template: '/v2/users/:id', auth: PROTECTED },
-    { app: 'api', method: 'GET', template: '/v2/users/me', auth: PROTECTED },
+  schemaVersion: 1,
+  totals: { discovered: 8, exercised: 7, notExercised: 1, exempt: 0, requests: 11 },
+  applications: [
+    { app: 'api', adapters: ['nestjs'], routes: { discovered: 8, exercised: 7, notExercised: 1, exempt: 0 }, labels: [] },
   ],
-  requests: [
-    request('GET', '/health', 200, ERRORS_TEST),
-    request('GET', '/legacy/status', 200, ERRORS_TEST),
-    request('GET', '/v2/crash', 500, ERRORS_TEST),
-    request('POST', '/v2/users', 201, USERS_TEST),
-    request('POST', '/v2/users', 400, USERS_TEST),
-    request('POST', '/v2/users', 409, USERS_TEST),
-    request('DELETE', '/v2/users/:id', 403, USERS_TEST),
-    request('GET', '/v2/users/:id', 200, USERS_TEST),
-    request('GET', '/v2/users/:id', 403, USERS_TEST),
-    request('GET', '/v2/users/:id', 404, USERS_TEST, ['other-tenant']),
-    request('GET', '/v2/users/me', 200, USERS_TEST),
+  routes: [
+    expectedRoute('GET', '/health', PUBLIC, { statuses: [[200, 'success']], testFiles: [ERRORS_TEST] }),
+    expectedRoute('GET', '/legacy/status', { posture: 'unknown' }, { statuses: [[200, 'success']], testFiles: [ERRORS_TEST] }),
+    expectedRoute('GET', '/v2/admin/reports', ADMIN_ONLY),
+    expectedRoute('GET', '/v2/crash', PUBLIC, { statuses: [[500, 'server-error']], testFiles: [ERRORS_TEST] }),
+    expectedRoute('POST', '/v2/users', PROTECTED, {
+      statuses: [
+        [201, 'success'],
+        [400, 'validation'],
+        [409, 'other'],
+      ],
+      testFiles: [USERS_TEST],
+    }),
+    expectedRoute('DELETE', '/v2/users/:id', ADMIN_ONLY, { statuses: [[403, 'forbidden']], testFiles: [USERS_TEST] }),
+    expectedRoute('GET', '/v2/users/:id', PROTECTED, {
+      statuses: [
+        [200, 'success'],
+        [403, 'forbidden'],
+        [404, 'not-found'],
+      ],
+      cases: [{ name: 'other-tenant', status: 404, count: 1 }],
+      testFiles: [USERS_TEST],
+    }),
+    expectedRoute('GET', '/v2/users/me', PROTECTED, { statuses: [[200, 'success']], testFiles: [USERS_TEST] }),
   ],
   unmatched: {
     total: 1,
     examples: [{ app: 'api', method: 'GET', path: '/v2/missing', status: 404, count: 1, testFiles: [ERRORS_TEST] }],
   },
-  errors: [],
+  policies: defaultPolicies([
+    { method: 'GET', template: '/health', posture: 'public' },
+    { method: 'GET', template: '/legacy/status', posture: 'unknown' },
+    { method: 'GET', template: '/v2/crash', posture: 'public' },
+  ]),
 };
 
 afterAll(() => work.remove());

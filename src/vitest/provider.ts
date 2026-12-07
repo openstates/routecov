@@ -3,15 +3,19 @@
 // data that worker hooks send inside each coverage payload.
 import type { CoverageProvider, ReportContext, TestSpecification, Vitest } from 'vitest/node';
 import { loadConfig, type LoadedConfig } from '../config/load.js';
-import { RunAggregator, type SuiteKey } from '../core/aggregator.js';
+import { RunAggregator, type RunRouteData, type SuiteKey } from '../core/aggregator.js';
+import { readBaseline } from '../policy/baseline.js';
+import { buildRouteReport, type RouteReport } from '../report/report.js';
+import { formatPolicyFailures, formatSummary } from '../report/summary.js';
 import { assertSupportedConfig, type BaseName } from './config-guards.js';
 import { ENVELOPE_VERSION, isEnvelope, readCoverageResult, type CoverageResult } from './payload.js';
 import {
+  formatEvaluationError,
   formatProblems,
   removeRouteReport,
   routeDataProblems,
+  undiscoveredRouteProblems,
   writeRouteReport,
-  type RouteReport,
 } from './route-report.js';
 import { describeRunStart, isFullRun, type RunStart } from './run-shape.js';
 
@@ -28,6 +32,27 @@ const MISSING_ROUTE_DATA =
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+// Combines results through a new aggregator, so a merged report is built from the same
+// per-suite data as an unsharded one.
+function combineResults(results: readonly CoverageResult[]): { data: RunRouteData; problems: string[] } {
+  const aggregator = new RunAggregator();
+  const unreadable: string[] = [];
+  for (const result of results) {
+    try {
+      aggregator.addSnapshot(result.routes);
+    } catch (error) {
+      unreadable.push(messageOf(error));
+    }
+  }
+  const data = aggregator.summarize();
+  const problems = [
+    ...unreadable,
+    ...routeDataProblems(aggregator.failures(), data.errors),
+    ...undiscoveredRouteProblems(data),
+  ];
+  return { data, problems };
 }
 
 function suiteOf(meta: AfterSuiteRunMeta): SuiteKey {
@@ -130,34 +155,44 @@ class RouteCoverage {
     return coverage.base;
   }
 
-  // Combines results through a new aggregator, so a merged report is built from the same
-  // per-suite data as an unsharded one. Problems fail the run the way Vitest's coverage
-  // thresholds do: the error is printed and the exit code set.
+  // Runs after the base provider has reported. Writes routecov.json, prints the summary,
+  // then fails the run for problems and policy failures the way Vitest's coverage
+  // thresholds do: the error is printed and the exit code set. Source results are never
+  // touched.
   async #reportRoutes(results: readonly CoverageResult[], merged: boolean): Promise<void> {
-    const aggregator = new RunAggregator();
-    const unreadable: string[] = [];
-    for (const result of results) {
-      try {
-        aggregator.addSnapshot(result.routes);
-      } catch (error) {
-        unreadable.push(messageOf(error));
-      }
-    }
-    const routes = aggregator.summarize();
-    const problems = [...unreadable, ...routeDataProblems(aggregator.failures(), routes.errors)];
+    const { data, problems } = combineResults(results);
     const { reportsDirectory } = this.#base.resolveOptions();
     await removeRouteReport(reportsDirectory);
     if (problems.length > 0) {
-      this.#requireVitest().logger.error(formatProblems(problems));
-      process.exitCode = 1;
+      this.#fail(formatProblems(problems));
       return;
     }
-    const run = {
-      full: isFullRun(results.map((result) => result.run), merged),
-      configFile: this.#requireConfig().file,
-    };
-    const report: RouteReport = { provisional: true, run, ...routes };
+    const full = isFullRun(results.map((result) => result.run), merged);
+    let report: RouteReport;
+    try {
+      report = await this.#buildReport(data, full);
+    } catch (error) {
+      this.#fail(formatEvaluationError(messageOf(error)));
+      return;
+    }
     await writeRouteReport(reportsDirectory, report);
+    this.#requireVitest().logger.log(formatSummary(report, this.#requireConfig().config.summaryLimit));
+    if (report.policies.failures.length > 0) {
+      this.#fail(formatPolicyFailures(report.policies.failures));
+    }
+  }
+
+  // The baseline is read only for a full run, the only kind the baseline policy checks.
+  async #buildReport(data: RunRouteData, full: boolean): Promise<RouteReport> {
+    const { file, config } = this.#requireConfig();
+    const baseline =
+      full && config.baseline !== null ? await readBaseline(this.#requireVitest().config.root, config.baseline.file) : null;
+    return buildRouteReport({ data, config, full, configFile: file, baseline });
+  }
+
+  #fail(message: string): void {
+    this.#requireVitest().logger.error(message);
+    process.exitCode = 1;
   }
 
   #requireConfig(): LoadedConfig {

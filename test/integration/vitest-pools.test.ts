@@ -44,13 +44,16 @@ describe('TypeScript project configuration', () => {
     expect(run.exitCode, run.output).toBe(0);
     expect(readRouteReport(reports)).toMatchObject({
       run: { full: true },
-      applications: [{ adapter: 'fake', app: 'accounts' }],
-      requests: [
-        { template: '/accounts/:id', status: 200, count: 1, testFiles: ['test/integration/accounts.test.ts'] },
+      applications: [{ app: 'accounts', adapters: ['fake'] }],
+      routes: [
+        {
+          template: '/accounts/:id',
+          statuses: [{ status: 200, count: 1 }],
+          testFiles: ['test/integration/accounts.test.ts'],
+        },
         {
           template: '/status',
-          status: 200,
-          count: 2,
+          statuses: [{ status: 200, count: 2 }],
           testFiles: ['test/integration/accounts.test.ts', 'test/unit/status.test.ts'],
         },
       ],

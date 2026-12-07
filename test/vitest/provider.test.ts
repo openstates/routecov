@@ -7,8 +7,10 @@ import { installRecorder, RECORDER_KEY } from '../../src/core/recorder.js';
 import type { DiscoveredRoute } from '../../src/core/route.js';
 import type { DrainedRouteData } from '../../src/core/route-data.js';
 import { wrapCoverageProvider } from '../../src/vitest/provider.js';
+import { assertValidReport } from '../support/report-schema.js';
 
 const USERS: DiscoveredRoute = { app: 'api', method: 'GET', template: '/users/{id}', auth: { posture: 'protected' } };
+const HEALTH: DiscoveredRoute = { app: 'api', method: 'GET', template: '/health', auth: { posture: 'public' } };
 
 let projectRoot: string;
 let reportsDirectory: string;
@@ -45,16 +47,21 @@ function fakeVitest(selected: string[] = ['test/a.test.ts']) {
   return {
     config: { root: projectRoot, experimental: {} },
     projects: [{ name: '', config: { root: projectRoot, browser: { enabled: false }, experimental: {} } }],
-    logger: { error: vi.fn() },
+    logger: { error: vi.fn(), log: vi.fn() },
     globTestSpecifications: vi.fn(async () => selected.map((file) => specification(file))),
   };
 }
 
-function drainedUsers(status = 200): DrainedRouteData {
+/** Drains a worker's route data: the routes discovered, and one request per given response. */
+function drainedRoutes(routes: DiscoveredRoute[], responses: Array<{ route: DiscoveredRoute; status: number }>): DrainedRouteData {
   const recorder = installRecorder();
-  recorder.addDiscovery({ adapter: 'fake', app: 'api', discover: () => [USERS] });
-  recorder.recordResponse({ route: USERS, status });
+  recorder.addDiscovery({ adapter: 'fake', app: 'api', discover: () => routes });
+  responses.forEach((response) => recorder.recordResponse(response));
   return JSON.parse(JSON.stringify(recorder.drain())) as DrainedRouteData;
+}
+
+function drainedUsers(status = 200): DrainedRouteData {
+  return drainedRoutes([USERS], [{ route: USERS, status }]);
 }
 
 function suiteMeta(coverage: unknown, testFile = 'test/a.test.ts') {
@@ -68,7 +75,22 @@ async function startedProvider(base = fakeBase(), vitest = fakeVitest()) {
 }
 
 function readRouteReport(): Record<string, unknown> {
-  return JSON.parse(readFileSync(path.join(reportsDirectory, 'routecov.json'), 'utf8')) as Record<string, unknown>;
+  const report = JSON.parse(readFileSync(path.join(reportsDirectory, 'routecov.json'), 'utf8')) as Record<string, unknown>;
+  assertValidReport(report);
+  return report;
+}
+
+function writeConfig(content: string): void {
+  writeFileSync(path.join(projectRoot, 'routecov.config.js'), content);
+}
+
+async function report(provider: CoverageProvider, allTestsRun = true): Promise<void> {
+  await provider.reportCoverage(await provider.generateCoverage({ allTestsRun }), { allTestsRun });
+}
+
+/** Starts a run of every test file fakeVitest selects by default, so the run counts as full. */
+async function startFullRun(provider: CoverageProvider): Promise<void> {
+  await provider.onTestRunStart?.([specification('test/a.test.ts')]);
 }
 
 beforeEach(() => {
@@ -208,10 +230,17 @@ describe('route report', () => {
 
     expect(base.reportCoverage).toHaveBeenCalledOnce();
     expect(readRouteReport()).toMatchObject({
-      provisional: true,
       run: { full: true, configFile: null },
-      inventory: [USERS],
-      requests: [{ template: '/users/{id}', status: 200, count: 2, testFiles: ['test/a.test.ts', 'test/b.test.ts'] }],
+      totals: { discovered: 1, exercised: 1, notExercised: 0, exempt: 0, requests: 2 },
+      routes: [
+        {
+          ...USERS,
+          exercised: true,
+          requests: 2,
+          statuses: [{ status: 200, outcome: 'success', count: 2 }],
+          testFiles: ['test/a.test.ts', 'test/b.test.ts'],
+        },
+      ],
     });
   });
 
@@ -222,7 +251,7 @@ describe('route report', () => {
 
     await provider.reportCoverage(await provider.generateCoverage({ allTestsRun: false }), { allTestsRun: false });
 
-    expect(readRouteReport()).toMatchObject({ run: { full: false }, requests: [{ status: 200, count: 1 }] });
+    expect(readRouteReport()).toMatchObject({ run: { full: false }, routes: [{ statuses: [{ status: 200, count: 1 }] }] });
   });
 
   it('is not written when route discovery failed, and the error names the test files', async () => {
@@ -300,7 +329,7 @@ describe('route report', () => {
     await provider.clean(true);
     await provider.reportCoverage(await provider.generateCoverage({ allTestsRun: true }), { allTestsRun: true });
 
-    expect(readRouteReport()).toMatchObject({ requests: [] });
+    expect(readRouteReport()).toMatchObject({ totals: { discovered: 0, requests: 0 }, routes: [] });
   });
 
   it('rejects results that routecov did not produce when merging reports', async () => {
@@ -310,5 +339,135 @@ describe('route report', () => {
       'routecov: coverage results were not produced by routecov.',
     );
     expect(base.mergeReports).not.toHaveBeenCalled();
+  });
+});
+
+describe('route summary and policies', () => {
+  it('logs the summary after writing the report, listing at most summaryLimit routes', async () => {
+    writeConfig('export default { summaryLimit: 1 };\n');
+    const { provider, vitest } = await startedProvider();
+    vitest.logger.log.mockImplementation(() => expect(existsSync(path.join(reportsDirectory, 'routecov.json'))).toBe(true));
+    await provider.onAfterSuiteRun(suiteMeta({ routecov: 1, base: undefined, routes: drainedRoutes([USERS, HEALTH], []) }));
+
+    await report(provider);
+
+    expect(vitest.logger.log).toHaveBeenCalledOnce();
+    const [summary] = vitest.logger.log.mock.calls[0] as [string];
+    expect(summary).toMatch(/^Route coverage: 2 discovered, 0 exercised, 2 not exercised, 0 exempt\n/);
+    expect(summary).toContain('Routes not exercised (2):\n  api GET /health\n  and 1 more in routecov.json');
+    expect(vitest.logger.error).not.toHaveBeenCalled();
+    expect(process.exitCode ?? 0).toBe(0);
+  });
+
+  it('fails the run after the summary when a route policy fails, and keeps the report', async () => {
+    writeConfig('export default { publicRoutes: { enforce: true } };\n');
+    const { provider, base, vitest } = await startedProvider();
+    await provider.onAfterSuiteRun(
+      suiteMeta({ routecov: 1, base: undefined, routes: drainedRoutes([HEALTH], [{ route: HEALTH, status: 200 }]) }),
+    );
+
+    await report(provider);
+
+    expect(base.reportCoverage).toHaveBeenCalledOnce();
+    expect(process.exitCode).toBe(1);
+    expect(vitest.logger.error).toHaveBeenCalledWith(
+      'routecov: route policies failed:\n' +
+        '- public-routes: GET /health in application "api" has auth posture public and matches no public route allowlist entry',
+    );
+    expect(vitest.logger.log.mock.invocationCallOrder[0]).toBeLessThan(vitest.logger.error.mock.invocationCallOrder[0] ?? 0);
+    expect(readRouteReport()).toMatchObject({
+      policies: { failures: [{ policy: 'public-routes' }], publicRoutes: { enforced: true } },
+    });
+  });
+
+  it('reads the baseline file from the project root in a full run', async () => {
+    writeConfig("export default { baseline: { file: 'gaps.json', failOnNewUntested: true } };\n");
+    writeFileSync(
+      path.join(projectRoot, 'gaps.json'),
+      JSON.stringify({ schemaVersion: 1, routes: [{ app: 'api', method: 'GET', template: '/health' }] }),
+    );
+    const { provider } = await startedProvider();
+    await startFullRun(provider);
+    await provider.onAfterSuiteRun(suiteMeta({ routecov: 1, base: undefined, routes: drainedRoutes([HEALTH], []) }));
+
+    await report(provider);
+
+    expect(process.exitCode ?? 0).toBe(0);
+    expect(readRouteReport()).toMatchObject({
+      policies: { baseline: { enforced: true, file: 'gaps.json', missing: false, newUntested: [], removable: [] } },
+    });
+  });
+
+  it('fails a full run when the baseline policy is enabled and the baseline file does not exist', async () => {
+    writeConfig('export default { baseline: { failOnNewUntested: true } };\n');
+    const { provider, vitest } = await startedProvider();
+    await startFullRun(provider);
+
+    await report(provider);
+
+    expect(process.exitCode).toBe(1);
+    expect(vitest.logger.error).toHaveBeenCalledWith(
+      'routecov: route policies failed:\n- baseline: the baseline file routecov.baseline.json does not exist. ' +
+        'Create it with "routecov baseline update" after a full coverage run.',
+    );
+  });
+
+  it('does not read the baseline file in a partial run', async () => {
+    writeConfig('export default { baseline: { failOnNewUntested: true } };\n');
+    writeFileSync(path.join(projectRoot, 'routecov.baseline.json'), 'not json');
+    const { provider, vitest } = await startedProvider();
+
+    await report(provider, false);
+
+    expect(vitest.logger.error).not.toHaveBeenCalled();
+    expect(readRouteReport()).toMatchObject({ run: { full: false }, policies: { baseline: null, skipped: ['baseline'] } });
+  });
+
+  it('is not written when the baseline file cannot be read in a full run', async () => {
+    writeConfig('export default { baseline: {} };\n');
+    writeFileSync(path.join(projectRoot, 'routecov.baseline.json'), '{ "schemaVersion": 1 }');
+    const { provider, vitest } = await startedProvider();
+    await startFullRun(provider);
+
+    await report(provider);
+
+    expect(existsSync(path.join(reportsDirectory, 'routecov.json'))).toBe(false);
+    expect(process.exitCode).toBe(1);
+    expect(vitest.logger.log).not.toHaveBeenCalled();
+    expect(vitest.logger.error).toHaveBeenCalledWith(
+      'routecov: route policies could not be evaluated, so routecov.json was not written.\n' +
+        '- routecov: the baseline file routecov.baseline.json cannot be read: routes is not an array. ' +
+        'Recreate it with "routecov baseline update" after a full coverage run.',
+    );
+  });
+
+  it('is not written when a route predicate in the configuration throws', async () => {
+    writeConfig("export default { labels: [{ name: 'users', route: () => { throw new Error('no app'); } }] };\n");
+    const { provider, vitest } = await startedProvider();
+    await provider.onAfterSuiteRun(suiteMeta({ routecov: 1, base: undefined, routes: drainedUsers() }));
+
+    await report(provider);
+
+    expect(existsSync(path.join(reportsDirectory, 'routecov.json'))).toBe(false);
+    expect(process.exitCode).toBe(1);
+    expect(vitest.logger.error).toHaveBeenCalledWith(
+      'routecov: route policies could not be evaluated, so routecov.json was not written.\n' +
+        '- routecov: the route predicate of labels[0] (route predicate) threw for GET /users/{id}: no app',
+    );
+  });
+
+  it('is not written when requests were recorded for a route that no adapter discovered', async () => {
+    const { provider, vitest } = await startedProvider();
+    await provider.onAfterSuiteRun(suiteMeta({ routecov: 1, base: undefined, routes: drainedRoutes([], [{ route: USERS, status: 200 }]) }));
+
+    await report(provider);
+
+    expect(existsSync(path.join(reportsDirectory, 'routecov.json'))).toBe(false);
+    expect(process.exitCode).toBe(1);
+    expect(vitest.logger.error).toHaveBeenCalledWith(
+      'routecov: route data has errors, so routecov.json was not written.\n' +
+        '- routecov: requests were recorded for GET /users/{id} in application "api", which no adapter discovered.\n' +
+        '  Test files: test/a.test.ts',
+    );
   });
 });

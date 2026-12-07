@@ -5,6 +5,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { assertValidReport } from '../support/report-schema.js';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const vitestBin = path.join(repoRoot, 'node_modules/vitest/vitest.mjs');
@@ -64,8 +65,11 @@ export function hasRouteReport(reportsDirectory: string): boolean {
   return existsSync(routeReportPath(reportsDirectory));
 }
 
+/** Reads routecov.json and checks it against the report schema. */
 export function readRouteReport(reportsDirectory: string): Record<string, unknown> {
-  return JSON.parse(readFileSync(routeReportPath(reportsDirectory), 'utf8')) as Record<string, unknown>;
+  const report = JSON.parse(readFileSync(routeReportPath(reportsDirectory), 'utf8')) as Record<string, unknown>;
+  assertValidReport(report);
+  return report;
 }
 
 export function readSourceReport(reportsDirectory: string): string {
