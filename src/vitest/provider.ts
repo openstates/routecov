@@ -2,6 +2,7 @@
 // provider, passes every source coverage call through unchanged, and collects the route
 // data that worker hooks send inside each coverage payload.
 import type { CoverageProvider, ReportContext, TestSpecification, Vitest } from 'vitest/node';
+import { loadConfig, type LoadedConfig } from '../config/load.js';
 import { RunAggregator, type SuiteKey } from '../core/aggregator.js';
 import { assertSupportedConfig, type BaseName } from './config-guards.js';
 import { ENVELOPE_VERSION, isEnvelope, readCoverageResult, type CoverageResult } from './payload.js';
@@ -57,6 +58,7 @@ class RouteCoverage {
   readonly #baseName: BaseName;
   readonly #aggregator = new RunAggregator();
   #vitest: Vitest | undefined;
+  #config: LoadedConfig | undefined;
   #runStart: RunStart | null = null;
 
   constructor(base: CoverageProvider, baseName: BaseName) {
@@ -67,6 +69,8 @@ class RouteCoverage {
   async initialize(vitest: Vitest): Promise<void> {
     assertSupportedConfig(vitest, this.#baseName);
     this.#vitest = vitest;
+    // Loaded before any test runs, so an invalid configuration fails the run at startup.
+    this.#config = await loadConfig(vitest.config.root);
     await this.#base.initialize(vitest);
   }
 
@@ -148,9 +152,19 @@ class RouteCoverage {
       process.exitCode = 1;
       return;
     }
-    const run = { full: isFullRun(results.map((result) => result.run), merged) };
+    const run = {
+      full: isFullRun(results.map((result) => result.run), merged),
+      configFile: this.#requireConfig().file,
+    };
     const report: RouteReport = { provisional: true, run, ...routes };
     await writeRouteReport(reportsDirectory, report);
+  }
+
+  #requireConfig(): LoadedConfig {
+    if (this.#config === undefined) {
+      throw new Error('routecov: the coverage provider was used before Vitest initialized it.');
+    }
+    return this.#config;
   }
 
   #requireVitest(): Vitest {

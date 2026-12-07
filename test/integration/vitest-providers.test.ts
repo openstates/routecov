@@ -44,7 +44,7 @@ describe.each(['v8', 'istanbul'])('routecov/vitest/%s', (base) => {
     expect(run.exitCode, run.output).toBe(0);
     expect(run.output).toContain(`Coverage enabled with routecov+${base}`);
     expect(existsSync(path.join(reports, 'coverage-final.json'))).toBe(true);
-    expect(readRouteReport(reports)).toEqual({ ...FULL_RUN_ROUTE_DATA, run: { full: true } });
+    expect(readRouteReport(reports)).toEqual({ ...FULL_RUN_ROUTE_DATA, run: { full: true, configFile: null } });
   });
 
   it('writes the same source coverage report as the plain provider', async () => {

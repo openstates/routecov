@@ -55,7 +55,7 @@ describe.each(['hapi20', 'hapi21'])('Hapi adapter through the routecov provider 
 
     expect(run.exitCode, run.output).toBe(0);
     const report = readRouteReport(reports);
-    expect(report.run).toEqual({ full: true });
+    expect(report.run).toEqual({ full: true, configFile: null });
     expect(routeData(report)).toEqual(HAPI_APP_ROUTE_DATA);
   });
 

@@ -71,7 +71,7 @@ describe.each(STACKS)('NestJS adapter through the routecov provider ($stack)', (
 
     expect(run.exitCode, run.output).toBe(0);
     const report = readRouteReport(reports);
-    expect(report.run).toEqual({ full: true });
+    expect(report.run).toEqual({ full: true, configFile: null });
     expect(routeData(report)).toEqual(NEST_APP_ROUTE_DATA);
   });
 

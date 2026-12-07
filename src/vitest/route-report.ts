@@ -8,7 +8,7 @@ export const ROUTE_REPORT_FILE = 'routecov.json';
 
 export interface RouteReport extends RunRouteData {
   readonly provisional: true;
-  readonly run: { readonly full: boolean };
+  readonly run: { readonly full: boolean; readonly configFile: string | null };
 }
 
 function describeFiles(testFiles: readonly string[]): string {

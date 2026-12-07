@@ -24,8 +24,8 @@ describe('watch-mode rerun', () => {
   it('replaces the rerun file’s earlier data when earlier results are kept', async () => {
     const { first, second } = await watchAndRerun({ FIXTURE_CLEAN_ON_RERUN: 'false' });
 
-    expect(first).toEqual({ ...FULL_RUN_ROUTE_DATA, run: { full: true } });
-    expect(second).toEqual({ ...FULL_RUN_ROUTE_DATA, run: { full: false } });
+    expect(first).toEqual({ ...FULL_RUN_ROUTE_DATA, run: { full: true, configFile: null } });
+    expect(second).toEqual({ ...FULL_RUN_ROUTE_DATA, run: { full: false, configFile: null } });
   });
 
   it('reports only the rerun file when earlier results are cleaned', async () => {

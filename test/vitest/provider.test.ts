@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -173,6 +173,29 @@ describe('wrapped provider delegation', () => {
   });
 });
 
+describe('configuration', () => {
+  it('loads routecov.config.* from the project root and records the file in the run metadata', async () => {
+    writeFileSync(path.join(projectRoot, 'routecov.config.js'), 'export default { summaryLimit: 5 };\n');
+    const { provider } = await startedProvider();
+
+    await provider.reportCoverage(await provider.generateCoverage({ allTestsRun: true }), { allTestsRun: true });
+
+    expect(readRouteReport()).toMatchObject({ run: { configFile: 'routecov.config.js' } });
+  });
+
+  it('fails initialize with the configuration error before the base provider starts', async () => {
+    writeFileSync(path.join(projectRoot, 'routecov.config.js'), "export default { exempt: [{ route: 'GET /health' }] };\n");
+    const base = fakeBase();
+    const provider = wrapCoverageProvider(base, { baseName: 'v8', routecovVersion: '0.1.0' });
+
+    await expect(provider.initialize(fakeVitest() as unknown as Vitest)).rejects.toThrow(
+      'routecov: routecov.config.js is not a valid configuration:\n' +
+        '- exempt[0] (route "GET /health"): reason must be a non-empty string',
+    );
+    expect(base.initialize).not.toHaveBeenCalled();
+  });
+});
+
 describe('route report', () => {
   it('is written after the base reports, with the combined route data of every worker', async () => {
     const { provider, base } = await startedProvider(fakeBase(), fakeVitest(['test/a.test.ts', 'test/b.test.ts']));
@@ -186,7 +209,7 @@ describe('route report', () => {
     expect(base.reportCoverage).toHaveBeenCalledOnce();
     expect(readRouteReport()).toMatchObject({
       provisional: true,
-      run: { full: true },
+      run: { full: true, configFile: null },
       inventory: [USERS],
       requests: [{ template: '/users/{id}', status: 200, count: 2, testFiles: ['test/a.test.ts', 'test/b.test.ts'] }],
     });
