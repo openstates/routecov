@@ -142,30 +142,30 @@
 
 ## 7. Configuration and policy
 
-- [ ] 7.1 Implement `defineConfig` and config validation (non-empty exemption and
+- [x] 7.1 Implement `defineConfig` and config validation (non-empty exemption and
   allowlist reasons, known outcome classes, a status mapped to only one class, valid case
   names, valid selectors); verify unit tests that each invalid case fails with a message
   naming the offending entry.
-- [ ] 7.2 Implement route selectors (exact `METHOD template`, `*` method, trailing
+- [x] 7.2 Implement route selectors (exact `METHOD template`, `*` method, trailing
   `/**`, optional `app` and `auth` posture, predicate); verify unit tests including
   `/users/{id}` braces, which must not be treated as glob syntax.
-- [ ] 7.3 Evaluate exemptions and expected outcomes and cases per route; verify unit
+- [x] 7.3 Evaluate exemptions and expected outcomes and cases per route; verify unit
   tests for the missing-authorization, missing other-tenant case and per-application auth
   expectation scenarios.
-- [ ] 7.4 Assign labels and detect stale exemptions, expectations, labels and allowlist
+- [x] 7.4 Assign labels and detect stale exemptions, expectations, labels and allowlist
   entries; verify unit tests for several labels on one route, `unlabeled`, and each kind
   of stale entry.
-- [ ] 7.5 Implement the public-route policy (posture `public`, `optional` or `unknown`
+- [x] 7.5 Implement the public-route policy (posture `public`, `optional` or `unknown`
   must match an allowlist entry) that runs on full and partial runs; verify unit tests
   for an unlisted public route, an allowlisted route and an unknown posture.
-- [ ] 7.6 Implement the policy result: baseline comparison (new untested routes,
+- [x] 7.6 Implement the policy result: baseline comparison (new untested routes,
   removable entries, missing file), unmet-expectation and stale-config failures, and
   skipping gap policies on partial runs; verify unit tests for each route-coverage-policy
   scenario, including default no-fail.
-- [ ] 7.7 Load and validate the config in the provider's `initialize` using the
+- [x] 7.7 Load and validate the config in the provider's `initialize` using the
   mechanism settled in 2.5; verify real Vitest runs with a TS config importing another TS
   module, a JS config and no config, and that an invalid config fails before tests start.
-- [ ] 7.8 Write `docs/configuration.md`, `docs/baseline.md` and `docs/auth-and-cases.md`
+- [x] 7.8 Write `docs/configuration.md`, `docs/baseline.md` and `docs/auth-and-cases.md`
   (posture, public allowlist, per-application auth expectations, declaring cases); verify
   each example config in them passes validation in a test.
 
