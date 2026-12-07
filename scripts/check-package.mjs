@@ -1,7 +1,8 @@
 // Checks the packed tarball the way consumers receive it: every export and bin target is
 // packed, each entry point loads with require() and import() on the running Node
-// version, the bin runs, and the type declarations resolve on TypeScript 4.7 with
-// moduleResolution "node" and on current TypeScript with "node16" and "bundler".
+// version, the report schema loads, the bin runs, and the type declarations resolve on
+// TypeScript 4.7 with moduleResolution "node" and on current TypeScript with "node16" and
+// "bundler".
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -24,16 +25,17 @@ function run(command, args, cwd) {
   return execFileSync(command, args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 }
 
+// Code entry points; data exports such as the report schema are plain file paths.
 function entrySpecifiers() {
-  return Object.keys(packageJson.exports)
-    .filter((subpath) => subpath !== './package.json')
-    .map((subpath) => (subpath === '.' ? 'routecov' : `routecov/${subpath.slice(2)}`));
+  return Object.entries(packageJson.exports)
+    .filter(([subpath, target]) => subpath !== './package.json' && typeof target !== 'string')
+    .map(([subpath]) => (subpath === '.' ? 'routecov' : `routecov/${subpath.slice(2)}`));
 }
 
 function expectedPackedFiles() {
   const exportTargets = Object.entries(packageJson.exports)
     .filter(([subpath]) => subpath !== './package.json')
-    .flatMap(([, target]) => [target.types, target.default]);
+    .flatMap(([, target]) => (typeof target === 'string' ? [target] : [target.types, target.default]));
   return [...exportTargets, ...Object.values(packageJson.bin)].map((file) => file.replace(/^\.\//, ''));
 }
 
@@ -85,6 +87,12 @@ function checkRuntimeLoading(consumerDirectory) {
   console.log(`ok - import() loads every entry point on Node ${process.version}`);
 }
 
+function checkSchemaExport(consumerDirectory) {
+  const script = "const schema = require('routecov/report.schema.json'); process.exit(schema.properties.schemaVersion.const === 1 ? 0 : 1);";
+  run(process.execPath, ['-e', script], consumerDirectory);
+  console.log('ok - require() loads the report schema from routecov/report.schema.json');
+}
+
 function checkBin(consumerDirectory) {
   const binPath = path.join(consumerDirectory, 'node_modules/routecov', packageJson.bin.routecov);
   const version = run(process.execPath, [binPath, '--version'], consumerDirectory).trim();
@@ -107,6 +115,7 @@ try {
   checkPackedFiles(packedFiles);
   const consumerDirectory = installConsumer(tarball, workDirectory);
   checkRuntimeLoading(consumerDirectory);
+  checkSchemaExport(consumerDirectory);
   checkBin(consumerDirectory);
   checkTypes(consumerDirectory);
 } catch (error) {

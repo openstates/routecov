@@ -1,0 +1,580 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "routecov route coverage report",
+  "description": "The routecov.json file that routecov writes after a coverage run, schema version 1.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "run",
+    "totals",
+    "applications",
+    "routes",
+    "unmatched",
+    "policies"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "full",
+        "configFile"
+      ],
+      "properties": {
+        "full": {
+          "type": "boolean",
+          "description": "Whether every test file of the selected projects ran with no test name filter."
+        },
+        "configFile": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The configuration file the run loaded, or null."
+        }
+      }
+    },
+    "totals": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "discovered",
+        "exercised",
+        "notExercised",
+        "exempt",
+        "requests"
+      ],
+      "properties": {
+        "discovered": {
+          "$ref": "#/$defs/count",
+          "description": "Every discovered route."
+        },
+        "exercised": {
+          "$ref": "#/$defs/count",
+          "description": "Non-exempt routes with at least one recorded request."
+        },
+        "notExercised": {
+          "$ref": "#/$defs/count",
+          "description": "Non-exempt routes without a recorded request."
+        },
+        "exempt": {
+          "$ref": "#/$defs/count",
+          "description": "Exempt routes, whether exercised or not."
+        },
+        "requests": {
+          "$ref": "#/$defs/count",
+          "description": "Requests recorded against discovered routes."
+        }
+      }
+    },
+    "applications": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "app",
+          "adapters",
+          "routes",
+          "labels"
+        ],
+        "properties": {
+          "app": {
+            "type": "string"
+          },
+          "adapters": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "routes": {
+            "$ref": "#/$defs/routeCounts"
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "routes"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "routes": {
+                  "$ref": "#/$defs/routeCounts"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "routes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "app",
+          "method",
+          "template",
+          "auth",
+          "labels",
+          "exercised",
+          "requests",
+          "statuses",
+          "cases",
+          "testFiles",
+          "expected",
+          "unmet",
+          "exemptReason",
+          "publicReason"
+        ],
+        "properties": {
+          "app": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "template": {
+            "type": "string"
+          },
+          "auth": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "posture"
+            ],
+            "properties": {
+              "posture": {
+                "$ref": "#/$defs/posture"
+              },
+              "strategies": {
+                "$ref": "#/$defs/strings"
+              },
+              "scopes": {
+                "$ref": "#/$defs/strings"
+              },
+              "roles": {
+                "$ref": "#/$defs/strings"
+              }
+            }
+          },
+          "labels": {
+            "$ref": "#/$defs/strings"
+          },
+          "exercised": {
+            "type": "boolean"
+          },
+          "requests": {
+            "$ref": "#/$defs/count"
+          },
+          "statuses": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "status",
+                "outcome",
+                "count"
+              ],
+              "properties": {
+                "status": {
+                  "$ref": "#/$defs/status"
+                },
+                "outcome": {
+                  "type": "string"
+                },
+                "count": {
+                  "$ref": "#/$defs/count"
+                }
+              }
+            }
+          },
+          "cases": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "status",
+                "count"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "status": {
+                  "$ref": "#/$defs/status"
+                },
+                "count": {
+                  "$ref": "#/$defs/count"
+                }
+              }
+            }
+          },
+          "testFiles": {
+            "$ref": "#/$defs/strings"
+          },
+          "expected": {
+            "$ref": "#/$defs/outcomesAndCases"
+          },
+          "unmet": {
+            "$ref": "#/$defs/outcomesAndCases"
+          },
+          "exemptReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "publicReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "unmatched": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "total",
+        "examples"
+      ],
+      "properties": {
+        "total": {
+          "$ref": "#/$defs/count"
+        },
+        "examples": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "app",
+              "method",
+              "path",
+              "status",
+              "count",
+              "testFiles"
+            ],
+            "properties": {
+              "app": {
+                "type": "string"
+              },
+              "method": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "status": {
+                "$ref": "#/$defs/status"
+              },
+              "count": {
+                "$ref": "#/$defs/count"
+              },
+              "testFiles": {
+                "$ref": "#/$defs/strings"
+              }
+            }
+          }
+        }
+      }
+    },
+    "policies": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "failures",
+        "skipped",
+        "publicRoutes",
+        "unmetExpectations",
+        "staleConfig",
+        "baseline"
+      ],
+      "properties": {
+        "failures": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "policy",
+              "message"
+            ],
+            "properties": {
+              "policy": {
+                "$ref": "#/$defs/policy"
+              },
+              "message": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "skipped": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/policy"
+          }
+        },
+        "publicRoutes": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "enforced",
+            "notAllowlisted"
+          ],
+          "properties": {
+            "enforced": {
+              "type": "boolean"
+            },
+            "notAllowlisted": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "app",
+                  "method",
+                  "template",
+                  "posture"
+                ],
+                "properties": {
+                  "app": {
+                    "type": "string"
+                  },
+                  "method": {
+                    "type": "string"
+                  },
+                  "template": {
+                    "type": "string"
+                  },
+                  "posture": {
+                    "$ref": "#/$defs/posture"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "unmetExpectations": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "enforced",
+            "routes"
+          ],
+          "properties": {
+            "enforced": {
+              "type": "boolean"
+            },
+            "routes": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/routeIdentity"
+              }
+            }
+          }
+        },
+        "staleConfig": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "enforced",
+            "entries"
+          ],
+          "properties": {
+            "enforced": {
+              "type": "boolean"
+            },
+            "entries": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/strings"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "baseline": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "file",
+                "enforced",
+                "missing",
+                "newUntested",
+                "removable"
+              ],
+              "properties": {
+                "file": {
+                  "type": "string"
+                },
+                "enforced": {
+                  "type": "boolean"
+                },
+                "missing": {
+                  "type": "boolean"
+                },
+                "newUntested": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/routeIdentity"
+                  }
+                },
+                "removable": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "app",
+                      "method",
+                      "template",
+                      "reason"
+                    ],
+                    "properties": {
+                      "app": {
+                        "type": "string"
+                      },
+                      "method": {
+                        "type": "string"
+                      },
+                      "template": {
+                        "type": "string"
+                      },
+                      "reason": {
+                        "enum": [
+                          "exercised",
+                          "exempt",
+                          "not-discovered"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  "$defs": {
+    "count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "status": {
+      "type": "integer",
+      "minimum": 100,
+      "maximum": 599
+    },
+    "strings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "posture": {
+      "enum": [
+        "public",
+        "optional",
+        "protected",
+        "unknown"
+      ]
+    },
+    "policy": {
+      "enum": [
+        "public-routes",
+        "unmet-expectations",
+        "stale-config",
+        "baseline"
+      ]
+    },
+    "routeIdentity": {
+      "type": "object",
+      "required": [
+        "app",
+        "method",
+        "template"
+      ],
+      "properties": {
+        "app": {
+          "type": "string"
+        },
+        "method": {
+          "type": "string"
+        },
+        "template": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "routeCounts": {
+      "type": "object",
+      "required": [
+        "discovered",
+        "exercised",
+        "notExercised",
+        "exempt"
+      ],
+      "properties": {
+        "discovered": {
+          "$ref": "#/$defs/count"
+        },
+        "exercised": {
+          "$ref": "#/$defs/count"
+        },
+        "notExercised": {
+          "$ref": "#/$defs/count"
+        },
+        "exempt": {
+          "$ref": "#/$defs/count"
+        }
+      },
+      "additionalProperties": false
+    },
+    "outcomesAndCases": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "outcomes",
+        "cases"
+      ],
+      "properties": {
+        "outcomes": {
+          "$ref": "#/$defs/strings"
+        },
+        "cases": {
+          "$ref": "#/$defs/strings"
+        }
+      }
+    }
+  }
+}
