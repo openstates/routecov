@@ -1,6 +1,14 @@
 // The route data a worker's recorder drains after each batch of test files, its
 // deterministic ordering, and a parser that checks data received from another process.
-import { compareRoutes, compareStrings, type AuthDetails, type AuthPosture, type DiscoveredRoute, type RouteIdentity } from './route.js';
+import {
+  AUTH_POSTURES,
+  compareRoutes,
+  compareStrings,
+  type AuthDetails,
+  type AuthPosture,
+  type DiscoveredRoute,
+  type RouteIdentity,
+} from './route.js';
 
 /** Distinct unmatched requests kept as examples; the total count is always kept. */
 export const UNMATCHED_EXAMPLE_LIMIT = 20;
@@ -75,8 +83,6 @@ export class MalformedRouteDataError extends Error {
     this.name = 'MalformedRouteDataError';
   }
 }
-
-const AUTH_POSTURES: readonly AuthPosture[] = ['public', 'optional', 'protected', 'unknown'];
 
 export function readRecord(value: unknown, path: string): Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {

@@ -5,6 +5,7 @@
 // resolves to the project's installed copy.
 import { createRequire } from 'node:module';
 import type { CoverageProvider, CoverageProviderModule } from 'vitest/node';
+import { isMissingPackage } from '../core/modules.js';
 import type { BaseName } from './config-guards.js';
 import { wrapCoverageProvider } from './provider.js';
 import { createWorkerHooks, type WorkerHooks } from './worker-hooks.js';
@@ -28,13 +29,6 @@ function installedVitestVersion(): string | undefined {
   } catch {
     return undefined;
   }
-}
-
-// Matches Node's error for the package itself, not for a missing dependency of it, whose
-// message names the base package only inside the importing file's path.
-function isMissingPackage(error: unknown, packageName: string): boolean {
-  const { code, message } = (error ?? {}) as { code?: unknown; message?: unknown };
-  return code === 'ERR_MODULE_NOT_FOUND' && typeof message === 'string' && message.includes(`'${packageName}'`);
 }
 
 function missingPackageError({ baseName, packageName }: BaseProviderPackage, cause: unknown): Error {

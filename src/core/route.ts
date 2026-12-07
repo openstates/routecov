@@ -7,6 +7,8 @@ export const DEFAULT_APP_NAME = 'default';
 
 export type AuthPosture = 'public' | 'optional' | 'protected' | 'unknown';
 
+export const AUTH_POSTURES: readonly AuthPosture[] = ['public', 'optional', 'protected', 'unknown'];
+
 export interface RouteIdentity {
   readonly app: string;
   readonly method: string;
@@ -37,6 +39,11 @@ export function createRouteIdentity(input: RouteIdentityInput): RouteIdentity {
     method: input.method.toUpperCase(),
     template: input.template,
   };
+}
+
+/** Names a route in messages, such as `GET /users/{id} in application "api"`. */
+export function describeRoute(route: RouteIdentity): string {
+  return `${route.method} ${route.template} in application "${route.app}"`;
 }
 
 /** Returns a string that is equal for two routes exactly when their identities are equal. */
