@@ -124,21 +124,21 @@
 
 ## 6. NestJS adapter
 
-- [ ] 6.1 Implement `routecov/nestjs` attach with optional app name and options
+- [x] 6.1 Implement `routecov/nestjs` attach with optional app name and options
   (`authKeys`, `publicKeys`, `globalAuth`), Express-platform, before-init and version
   checks; verify fixture tests on both stacks for a testing-module app with `listen(0)`,
   the after-init error and the Fastify-platform error.
-- [ ] 6.2 Implement discovery from the Express router on Express 4 and 5; verify fixture
+- [x] 6.2 Implement discovery from the Express router on Express 4 and 5; verify fixture
   tests for global prefix `v2`, URI versioning and `RouterModule` prefixes, including
   `GET /api/v2/users/:id`.
-- [ ] 6.3 Implement auth posture by joining Nest metadata to Express routes per the
+- [x] 6.3 Implement auth posture by joining Nest metadata to Express routes per the
   design as revised in 2.6; verify fixture tests for guards, a custom `roles` decorator,
   `globalAuth` with an `isPublic` marker, and a deliberately broken join.
-- [ ] 6.4 Implement finish-time attribution, unmatched detection and case recording;
+- [x] 6.4 Implement finish-time attribution, unmatched detection and case recording;
   verify fixture tests with `fetch`, run through the routecov provider, for path params,
   overlapping templates, guard 403, `ValidationPipe` 400, an exception filter mapping to
   409, 500 from a throwing handler, an unmatched 404, and a declared case.
-- [ ] 6.5 Write `docs/adapters/nestjs.md`; verify its example is the fixture test setup.
+- [x] 6.5 Write `docs/adapters/nestjs.md`; verify its example is the fixture test setup.
 
 ## 7. Configuration and policy
 
