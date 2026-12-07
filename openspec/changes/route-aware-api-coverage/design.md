@@ -89,6 +89,10 @@ wraps `@vitest/coverage-v8`, on Node 22.12, 24 and 26 with Vite 8.4.1:
   transform (`oxc: false`). Node's native `import()` fails, as it cannot load `.ts` on
   22.12 or resolve extensionless imports. JavaScript configs load with all three. Vite
   6.4 and 7 export the same `runnerImport` signature.
+- routecov's integration tests (`test/integration/routecov-config.test.ts`) confirm that a
+  config loaded this way can import `routecov` by package name, and that an error thrown
+  from the provider's `initialize` ends the run with exit code 1 before any test file
+  runs or any coverage report is written.
 
 ### Verified Hapi behavior
 
@@ -432,6 +436,28 @@ Selectors are strings (`METHOD template`, `*` method, trailing `/**`) with optio
 `app` and `auth`, or predicate functions over the route and its auth details. Config is
 validated in the provider's `initialize`, before tests run.
 
+- **Selector syntax:** an uppercase method or `*`, one or more spaces, and a template
+  starting with `/`. Only a trailing `/**` is special; `**` elsewhere is rejected, and
+  every other character is literal, so `{id}`, `:id` and `*` never act as globs. `/**`
+  keeps its `/`, so `* /admin/**` matches `/admin/users` but not `/admin` or
+  `/administrators`. A predicate must return a boolean; one that throws or returns
+  anything else fails evaluation, naming the entry.
+- **Validation** collects every problem and names each entry by its location and selector
+  (`exempt[0] (route "GET /health")`). It also rejects unknown options, because a
+  misspelled option would otherwise disable a policy silently, and reserves the label name
+  `unlabeled`.
+- **Evaluation:** a route takes the first matching exemption's reason and the first
+  matching allowlist entry's reason, every matching label (in configuration order, or
+  `unlabeled` when labels are configured and none match) and the union of every matching
+  expectation. Exempt routes keep their labels and get no expectations. An expected class
+  or case is met when any request to the route produced it.
+- **Baseline file:** `{ "schemaVersion": 1, "routes": [{ app, method, template }] }`. On a
+  full run, routes that are not exercised, not exempt and not listed are new; listed
+  routes that are exercised, exempt or no longer discovered are reported as removable and
+  never fail the run.
+- The JSON report's run metadata records the configuration file the run loaded
+  (`run.configFile`), or `null`.
+
 The provider and the CLI load the file with Vite's `runnerImport(file, { configFile:
 false })`. It compiles TypeScript with Vite's built-in transform and ignores the
 project's Vite config. Loading therefore works when a project replaces that transform
@@ -468,7 +494,9 @@ shape (files run, files of the selected projects, test name pattern, shard) in i
 `generateCoverage` result (D2). A merged report is full when no shard had a test name
 pattern and the shards' files together equal the selected projects' files. Coverage-gap
 policies (baseline, unmet expectations, stale config) run only on full runs. The
-public-route policy depends only on discovery, so it runs on every run.
+public-route policy depends only on discovery, so it runs on every run. On a partial run
+the result lists the enabled gap policies it skipped, and stale entries and the baseline
+comparison are not computed, because a partial run may not attach every application.
 
 The JSON report has `schemaVersion: 1` and a JSON Schema file shipped in the package.
 Breaking schema changes increment the version.
