@@ -6,6 +6,10 @@ import { defineConfig } from 'vitest/config';
 
 const SOURCE_MAP_COMMENT = /\n\/\/# sourceMappingURL=.*$/;
 
+// Source coverage thresholds as JSON, such as {"branches":100}, for the tests that check
+// route policies and source thresholds fail independently.
+const thresholds = process.env.FIXTURE_THRESHOLDS;
+
 function transpileTypeScript() {
   return {
     name: 'transpile-typescript',
@@ -41,6 +45,7 @@ export default defineConfig({
       include: ['src/**'],
       reporter: ['json'],
       reportsDirectory: process.env.FIXTURE_REPORTS_DIR ?? './coverage',
+      ...(thresholds === undefined ? {} : { thresholds: JSON.parse(thresholds) }),
     },
     projects: [
       { extends: true, test: { name: 'unit', include: ['test/unit/**/*.test.ts'] } },
