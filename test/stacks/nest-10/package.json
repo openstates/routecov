@@ -1,0 +1,17 @@
+{
+  "name": "routecov-test-stack-nest-10",
+  "private": true,
+  "description": "NestJS 10 on Express 4, the oldest supported stack. The nest-10 test project and the nest-app fixture resolve these packages through Vite aliases.",
+  "devDependencies": {
+    "@nestjs/common": "10.2.7",
+    "@nestjs/core": "10.2.10",
+    "@nestjs/platform-express": "9.4.3",
+    "@nestjs/platform-fastify": "10.2.10",
+    "@nestjs/testing": "10.2.10",
+    "class-transformer": "0.5.1",
+    "class-validator": "0.15.1",
+    "express": "4.18.2",
+    "reflect-metadata": "0.1.14",
+    "rxjs": "7.8.2"
+  }
+}

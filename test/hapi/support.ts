@@ -5,8 +5,8 @@
 import { createRequire } from 'node:module';
 import Boom from '@hapi/boom';
 import type * as Hapi21 from 'hapi21';
-import { afterEach, beforeEach } from 'vitest';
-import { installRecorder, RECORDER_KEY, type Recorder } from '../../src/core/recorder.js';
+
+export { useRecorder } from '../support/recorder.js';
 
 const require = createRequire(import.meta.url);
 
@@ -18,24 +18,6 @@ export const HAPI_VERSIONS: ReadonlyArray<{ readonly version: string; readonly H
   { version: '20.2.2', Hapi: require('hapi20') as Hapi },
   { version: '21.4.14', Hapi: LATEST_HAPI },
 ];
-
-/** Installs a recorder before each test and removes it afterwards. */
-export function useRecorder(): () => Recorder {
-  let recorder: Recorder | undefined;
-  beforeEach(() => {
-    recorder = installRecorder();
-  });
-  afterEach(() => {
-    recorder = undefined;
-    Reflect.deleteProperty(globalThis, RECORDER_KEY);
-  });
-  return () => {
-    if (recorder === undefined) {
-      throw new Error('The recorder is only available inside a test.');
-    }
-    return recorder;
-  };
-}
 
 // Authenticates any `authorization` header; the token "admin" carries the admin scope.
 function tokenScheme(): Hapi21.ServerAuthSchemeObject {

@@ -23,6 +23,7 @@ Requires Node.js 22.12 or later.
 
 ```sh
 npm install
+npm ci --prefix test/stacks/nest-10   # NestJS 10 on Express 4, for the nest-10 test project
 npm run lint
 npm run typecheck
 npm test
