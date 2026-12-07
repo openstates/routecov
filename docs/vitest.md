@@ -98,21 +98,10 @@ projects is listed once, with the requests from both.
 
 ## Route data
 
-The route data is written to `routecov.json` in `coverage.reportsDirectory`, after the
-base provider writes its reports. The file's format is provisional and will change before
-the first release.
-
-| Field | Contents |
-| --- | --- |
-| `run.full` | Whether the run covered every test file; see below |
-| `run.configFile` | The [configuration file](configuration.md) the run loaded, or `null` when the project has none |
-| `applications` | Each attached application and its adapter |
-| `inventory` | Every route discovered in the attached applications, with its auth posture |
-| `requests` | Request counts per route, status and declared cases, with the test files that sent them |
-| `unmatched` | The number of requests that matched no route, and up to 20 examples |
-
-Terms such as route identity, auth posture and declared cases are described in
-[Concepts](concepts.md).
+The route report is written to `routecov.json` in `coverage.reportsDirectory`, after the
+base provider writes its reports, and a summary is printed after the test results.
+[Reports](reports.md) describes every field of the report, the summary, and how route
+policies set the exit status.
 
 ### Full and partial runs
 
@@ -157,6 +146,8 @@ when:
 - An adapter cannot read an application's route table.
 - A request declares an invalid case name.
 - A test worker sends route data that cannot be read.
+- Requests were recorded for a route that no adapter discovered. Adapters record only
+  routes they discover, so this means an adapter is out of step with its framework.
 
 Errors from the base provider fail the run exactly as they would without routecov, and no
 route data is written.

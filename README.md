@@ -4,8 +4,7 @@ routecov reports which API routes a test run exercised, and which response outco
 declared test cases each route produced. It runs inside the test runner's coverage run,
 next to the V8 or Istanbul source coverage the run already collects.
 
-> **Status:** pre-release. The package does not yet record or report routes. The design
-> and work plan are in [`openspec/`](openspec/).
+> **Status:** pre-release. The design and work plan are in [`openspec/`](openspec/).
 
 ## Planned scope
 

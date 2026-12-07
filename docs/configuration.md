@@ -4,9 +4,9 @@ Route coverage options live in `routecov.config.*` in the project root, because 
 coverage options have no place for options of a custom provider. Without a configuration
 file, routecov reports route coverage and never fails a run.
 
-> **Status:** routecov loads and validates this file at the start of every coverage run.
-> Policy results are not yet written to `routecov.json`, printed or applied to the exit
-> status.
+routecov loads and validates this file at the start of every coverage run. Policy results
+appear in `routecov.json` and the terminal summary, and a failing policy fails the run; see
+[Reports](reports.md).
 
 ## The configuration file
 

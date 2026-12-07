@@ -6,10 +6,6 @@ new route without a test fails CI while existing gaps are paid down over time. I
 replaces a route coverage percentage, which encourages tests written only to raise a
 number.
 
-> **Status:** the `routecov baseline update` command is not available yet. Until it is,
-> the file can be written by hand in the format below. See also the status note in
-> [Configuration](configuration.md).
-
 ## Enabling the check
 
 ```ts
@@ -38,8 +34,17 @@ routecov baseline update
 
 `routecov baseline update` writes the baseline from the latest `routecov.json`: exactly the
 routes that run discovered, did not exempt and did not exercise. It refuses a report from a
-partial run, because routes covered by tests that did not run would be listed as gaps.
-Test runs never change the baseline; commit the file with the code.
+partial run, because routes covered by tests that did not run would be listed as gaps, and
+leaves the baseline file unchanged. Test runs never change the baseline; commit the file
+with the code.
+
+The command runs in the project root. It reads `coverage/routecov.json` unless another
+report is given with `--report <file>`, and writes the file named by `baseline.file` in
+`routecov.config.*`, or `routecov.baseline.json` without one:
+
+```sh
+routecov baseline update --report reports/coverage/routecov.json
+```
 
 ## File format
 
