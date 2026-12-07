@@ -105,6 +105,7 @@ the first release.
 | Field | Contents |
 | --- | --- |
 | `run.full` | Whether the run covered every test file; see below |
+| `run.configFile` | The [configuration file](configuration.md) the run loaded, or `null` when the project has none |
 | `applications` | Each attached application and its adapter |
 | `inventory` | Every route discovered in the attached applications, with its auth posture |
 | `requests` | Request counts per route, status and declared cases, with the test files that sent them |

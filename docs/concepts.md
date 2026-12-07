@@ -78,11 +78,11 @@ default mapping is:
 | 5xx | `server-error` |
 | Any other status | `other` |
 
-The `outcomes` option in `routecov.config.*` maps class names to statuses, either adding
-classes (`conflict: [409]`) or moving a status to another class. A status can belong to
-only one class. The status recorded is the one sent to the client, including responses
-from authentication, validation and error handling that run before or instead of the
-route handler.
+The `outcomes` option in [`routecov.config.*`](configuration.md#outcome-classes) maps
+class names to statuses, either adding classes (`conflict: [409]`) or moving a status to
+another class. A status can belong to only one class. The status recorded is the one sent
+to the client, including responses from authentication, validation and error handling
+that run before or instead of the route handler.
 
 ## Declared cases
 
