@@ -24,6 +24,8 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci
+      # NestJS 10 on Express 4, used by the nest-10 test project and the NestJS type checks.
+      - run: npm ci --prefix test/stacks/nest-10
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
