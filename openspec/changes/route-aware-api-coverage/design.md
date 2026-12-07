@@ -481,10 +481,15 @@ Alternatives considered:
 
 ### D8. Reports, policies and full-run detection
 
-`reportCoverage` and `mergeReports` call the base provider first, then write
-`routecov.json` to the coverage reports directory, print the summary, and evaluate
-policies. Policy failures set `process.exitCode = 1`, as Vitest's own thresholds do, and
-never touch source results.
+`reportCoverage` and `mergeReports` call the base provider first, then evaluate the
+policies, write `routecov.json` to the coverage reports directory with the policy
+results, and print the summary through Vitest's logger. Policy failures are printed after
+the summary and set `process.exitCode = 1`, as Vitest's own thresholds do, and never
+touch source results; a source threshold failure likewise leaves route results unchanged.
+Two kinds of error fail the run without writing a report, so a report never describes
+data routecov knows is wrong: incomplete route data (including requests recorded for a
+route no adapter discovered), and policies that cannot be evaluated because a route
+predicate threw or the baseline file cannot be read.
 
 A run is full when the files passed to `onTestRunStart` equal
 `vitest.globTestSpecifications()` for the selected projects, no test name pattern is
@@ -498,8 +503,19 @@ public-route policy depends only on discovery, so it runs on every run. On a par
 the result lists the enabled gap policies it skipped, and stale entries and the baseline
 comparison are not computed, because a partial run may not attach every application.
 
-The JSON report has `schemaVersion: 1` and a JSON Schema file shipped in the package.
-Breaking schema changes increment the version.
+The JSON report has `schemaVersion: 1` and a JSON Schema (draft 2020-12) shipped in the
+package and exported as `routecov/report.schema.json`. Breaking schema changes increment
+the version. Every list in the report has a fixed order, so two runs with the same
+requests produce the same report apart from `run`. Route counts partition the inventory:
+each route is exactly one of exercised, not exercised or exempt, and an exempt route
+counts as exempt even when a test reached it, so the three counts always add up to the
+discovered count. The summary reports what requests reached and
+never calls a route tested, secure or authorized.
+
+`routecov baseline update` reads `coverage/routecov.json` unless `--report` names another
+file, and writes the baseline file from the configuration. It reads the report rather
+than running tests, so it never decides on its own what a full run is; it refuses a
+report whose `run.full` is false and leaves the baseline unchanged.
 
 Alternative considered: *trust `allTestsRun`*. Rejected after verification; Vitest sets
 it to true for filtered CLI runs.
