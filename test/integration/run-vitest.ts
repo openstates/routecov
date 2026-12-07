@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const vitestBin = path.join(repoRoot, 'node_modules/vitest/vitest.mjs');
 
-export type Fixture = 'vitest-app' | 'vitest-typescript' | 'hapi-app';
+export type Fixture = 'vitest-app' | 'vitest-typescript' | 'hapi-app' | 'nest-app';
 
 export interface ChildRun {
   readonly exitCode: number;
