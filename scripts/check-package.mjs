@@ -3,7 +3,7 @@
 // version, the bin runs, and the type declarations resolve on TypeScript 4.7 with
 // moduleResolution "node" and on current TypeScript with "node16" and "bundler".
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -51,6 +51,19 @@ function checkPackedFiles(packedFiles) {
   console.log(`ok - tarball contains all ${expectedPackedFiles().length} export and bin targets`);
 }
 
+// Peer dependencies that an entry point imports when it loads, as routecov/nestjs imports
+// NestJS. A consumer installs them beside routecov, so the repository's copies are linked
+// in; their own dependencies resolve from the repository.
+const LOAD_TIME_PEERS = ['@nestjs/common', '@nestjs/core'];
+
+function linkLoadTimePeers(modulesDirectory) {
+  for (const name of LOAD_TIME_PEERS) {
+    const link = path.join(modulesDirectory, name);
+    mkdirSync(path.dirname(link), { recursive: true });
+    symlinkSync(path.join(repoRoot, 'node_modules', name), link, 'dir');
+  }
+}
+
 function installConsumer(tarball, workDirectory) {
   const consumerDirectory = path.join(workDirectory, 'consumer');
   const modulesDirectory = path.join(consumerDirectory, 'node_modules');
@@ -58,6 +71,7 @@ function installConsumer(tarball, workDirectory) {
   mkdirSync(modulesDirectory);
   run('tar', ['-xzf', tarball, '-C', modulesDirectory]);
   renameSync(path.join(modulesDirectory, 'package'), path.join(modulesDirectory, 'routecov'));
+  linkLoadTimePeers(modulesDirectory);
   return consumerDirectory;
 }
 
