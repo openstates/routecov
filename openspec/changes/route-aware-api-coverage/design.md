@@ -131,10 +131,11 @@ The Hapi adapter's tests in `test/hapi` also check these on the same two version
 `compat/nest-12` (Nest 12.6.3, Express 5.3.0) run the same checks:
 
 - Nest registers each handler on the Express app's own router with its full path
-  (`app._router` on Express 4, `app.router` on Express 5). For `@All()`, Express 4's
-  `app.all()` flags every method in `http.METHODS` and Express 5 flags `_all`. Nest 12
-  rewrites legacy wildcards for Express 5 through the adapter's `normalizePath`
-  (`files/*` becomes `/files/{*path}`).
+  (`app._router` on Express 4, `app.router` on Express 5). Nest registers `@All()` with
+  `app.all()`, which flags every method in `http.METHODS` on both Express versions;
+  `route.all()` and `router.all()` flag `_all` instead. Nest 12 rewrites legacy wildcards
+  for Express 5 through the adapter's `normalizePath` (`files/*` becomes
+  `/files/{*path}`).
 - Middleware added with `app.use()` before `init()` reads `req.route.path` and the status
   at `res` `'finish'`, including guard rejections (403) and exception responses (409).
   A HEAD request matches its GET route. Middleware added after `init()` never sees a
@@ -159,6 +160,30 @@ The Hapi adapter's tests in `test/hapi` also check these on the same two version
   Routes in a mounted Express router keep paths relative to the mount, and Express
   stores the mount path only as a matcher.
 - Nest 12 is published as ESM; Nest 10 is CommonJS.
+
+The adapter tests in `test/nestjs` run on the same two stacks (Nest 10 from
+`test/stacks/nest-10`) and verify:
+
+- Nest's `RoutesResolver` feeds `RoutePathFactory` every controller and handler path
+  through `addLeadingSlash()` (`@nestjs/common/utils/shared.utils.js`, the same on both
+  versions), the global prefix the same way, and the versioning `defaultVersion` for
+  controllers without a version. Fed the same, the factory reproduces handler-level
+  versions, version arrays, controller path arrays and `RouterModule` paths.
+- Nest 12 adds its all-methods routes at the paths `RoutePathFactory.getExcludedRoutePaths()`
+  returns, and only under a global prefix. A factory that has created every handler's
+  paths returns the same paths. Nest 10 has no such method and adds no such routes.
+- `isInitialized` is set at the end of `init()` and stays set after `close()`.
+  `app.get(ModulesContainer)` works before `init()`, and it and `app.get(ApplicationConfig)`
+  work after `close()`, so discovery at the end of a test file sees a closed application's
+  routes. An application from another copy of `@nestjs/core` does not resolve routecov's
+  `ModulesContainer`.
+- Middleware that answers a request before routing, and Express routes registered with a
+  regular expression or an array of paths, leave `req.route.path` unset or not a string.
+- When the client disconnects before the response is written, `res` never emits
+  `'finish'`.
+- Named ESM imports of `@nestjs/core`, `@nestjs/common`, their `constants.js`, the
+  deep-imported `RoutePathFactory`, and `@nestjs/core/package.json` as a JSON module work
+  natively on Node 22.12, 24 and 26 with both stacks, without warnings.
 
 ## Goals / Non-Goals
 
@@ -283,16 +308,20 @@ Express `:id`) and never normalized.
   built-in `_special` route are unmatched.
 - **NestJS on Express:** discovery walks the Express router after `init()`, with a small
   accessor for `app._router` (Express 4) and `app.router` (Express 5). Attribution uses
-  a middleware added before `init()` that reads `req.route.path` on `res` `'finish'`.
-  Reading at finish captures guard, pipe and filter outcomes; Nest interceptors would
-  miss guard rejections because guards run before them.
-- **Express methods:** an all-methods route (`_all` on Express 5, or every method in
-  `http.METHODS` on Express 4) is keyed `*`. A HEAD request on a route without HEAD is
-  keyed by its GET route, as Hapi does.
-- A request is recorded against a route only when its key is in the inventory, and for
-  Express only when `req.baseUrl` is `''`. Everything else is recorded as unmatched,
-  never guessed. This covers routes in mounted routers, such as Nest 12's `*path`
-  not-found route under the global prefix.
+  a middleware added at the first attach, before `init()`, that reads `req.route` on
+  `res` `'finish'`. The middleware must also precede the application's own middleware
+  and Express routes, which can answer a request before it runs. Reading at finish
+  captures guard, pipe and filter outcomes; Nest interceptors would miss guard
+  rejections because guards run before them.
+- **Express methods:** an all-methods route (`_all`, or every method in `http.METHODS`)
+  is keyed `*`. A HEAD request on a route without HEAD is keyed by its GET route, as Hapi
+  does.
+- A request is recorded against a route only when the framework matched a route in the
+  inventory. For Express, `req.route` must be one of the inventory's route objects, read
+  once the application is initialized. That leaves out routes in mounted routers, such
+  as Nest 12's `*path` not-found route under the global prefix, and Nest 12's not-found
+  routes at excluded paths, without relying on `req.baseUrl`. Everything else is
+  recorded as unmatched, never guessed.
 - A request passing through two attached apps (such as a Hapi route proxying to NestJS)
   is recorded against both apps' routes. Both routes did run.
 
@@ -323,16 +352,23 @@ posture `public | optional | protected | unknown`. Policies and selectors read i
 - **NestJS:** `DiscoveryService`, built from `ModulesContainer` so the app needs no
   `DiscoveryModule`, lists controllers and handlers. For each handler the adapter
   computes its registered paths with Nest's own `RoutePathFactory` and the application
-  config, applies the HTTP adapter's `normalizePath` where present, and joins each path
-  to exactly one Express route. A path that joins to none fails discovery, naming the
-  controller and handler, so a wrong path calculation never mislabels posture. A
-  handler is protected when it or its controller has guards metadata or an auth key
-  given at attach, such as `roles`. A public key given at attach, such as
-  `isPublic`, makes it public. With `globalAuth: true` (global guards can't be read per
-  route), routes are protected unless public-keyed.
+  config, given the same input as Nest's `RoutesResolver` (see Context), applies the
+  HTTP adapter's `normalizePath` where present, and joins each path to exactly one
+  Express route: the first remaining route with that method and path, in the order
+  Express matches them, so duplicate registrations each join one route. A path that
+  joins to none fails discovery, naming the controller and handler, so a wrong path
+  calculation never mislabels posture. A handler is protected when it or its controller
+  has guards metadata or an auth key given at attach, such as `roles`, whose string
+  values are recorded as roles. A public key given at attach, such as `isPublic`, makes
+  it public, even with guards: reporting a guarded route as public only costs an
+  allowlist entry, while the reverse would hide a public route. Keys are
+  read as `Reflector.getAllAndOverride()` reads them, handler before controller. With
+  `globalAuth: true` (global guards can't be read per route), routes are protected
+  unless public-keyed.
 - **Express routes without a Nest handler** were added to the Express app directly and
   get posture `unknown`. The exception is an all-methods route at a path excluded from
   the global prefix: Nest 12 adds those to answer method misses, so they are not listed.
+  The adapter finds them with the factory's `getExcludedRoutePaths()`, as Nest 12 does.
   Routes inside mounted Express routers are not listed, because Express keeps no mount
   path string. Their responses are unmatched (D4).
 - An adapter that cannot read the settings reports `unknown`, which the public-route
@@ -458,7 +494,16 @@ importing the framework's types, so their declarations compile without those typ
 installed. Hapi 20 ships no declarations, and neither Hapi version declares
 `server.auth.lookup()`, so the Hapi type leaves it out and `attachHapi()` checks for it
 at runtime. The repository's type check confirms that servers typed with Hapi 21's
-declarations and with `@types/hapi__hapi` 20 are accepted.
+declarations and with `@types/hapi__hapi` 20 are accepted, and that applications typed
+with Nest 10's and Nest 12's declarations are accepted by `attachNest()`.
+
+`routecov/nestjs` reads route metadata through Nest's own classes, so it imports
+`@nestjs/core` and `@nestjs/common` when it loads, resolved like any peer dependency.
+Attaching checks the version in that `@nestjs/core`'s `package.json`, and that the
+application resolves routecov's `ModulesContainer`, which fails when the application
+uses another copy. Tests run against the older Nest stack through Vite aliases to
+`test/stacks/nest-10`, because Nest packages import one another by name and cannot be
+installed twice under npm aliases.
 
 Alternatives considered: *a monorepo of `@routecov/*` packages*. Deferred until adapters
 need independent release cycles. *A dual CJS/ESM build*. Rejected as unnecessary on the
