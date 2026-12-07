@@ -90,6 +90,12 @@ export async function readBaseline(root: string, file: string): Promise<Baseline
   }
 }
 
+/** Formats a baseline file listing the given routes, sorted, with a trailing newline. */
+export function formatBaseline(routes: readonly RouteIdentity[]): string {
+  const sorted = routes.map(identityOf).sort(compareRoutes);
+  return `${JSON.stringify({ schemaVersion: BASELINE_SCHEMA_VERSION, routes: sorted }, null, 2)}\n`;
+}
+
 /** A route the baseline covers: discovered, not exempt and not exercised. */
 export function isCoverageGap(route: RouteEvaluation): boolean {
   return route.exemptReason === null && !route.exercised;

@@ -1,0 +1,201 @@
+{
+  "schemaVersion": 1,
+  "run": {
+    "full": true,
+    "configFile": "routecov.config.ts"
+  },
+  "totals": {
+    "discovered": 5,
+    "exercised": 1,
+    "notExercised": 3,
+    "exempt": 1,
+    "requests": 3
+  },
+  "applications": [
+    {
+      "app": "admin",
+      "adapters": [
+        "hapi"
+      ],
+      "routes": {
+        "discovered": 1,
+        "exercised": 0,
+        "notExercised": 1,
+        "exempt": 0
+      },
+      "labels": []
+    },
+    {
+      "app": "api",
+      "adapters": [
+        "hapi"
+      ],
+      "routes": {
+        "discovered": 4,
+        "exercised": 1,
+        "notExercised": 2,
+        "exempt": 1
+      },
+      "labels": []
+    }
+  ],
+  "routes": [
+    {
+      "app": "admin",
+      "method": "GET",
+      "template": "/admin/reports",
+      "auth": {
+        "posture": "protected"
+      },
+      "labels": [],
+      "exercised": false,
+      "requests": 0,
+      "statuses": [],
+      "cases": [],
+      "testFiles": [],
+      "expected": {
+        "outcomes": [],
+        "cases": []
+      },
+      "unmet": {
+        "outcomes": [],
+        "cases": []
+      },
+      "exemptReason": null,
+      "publicReason": null
+    },
+    {
+      "app": "api",
+      "method": "GET",
+      "template": "/health",
+      "auth": {
+        "posture": "public"
+      },
+      "labels": [],
+      "exercised": true,
+      "requests": 1,
+      "statuses": [
+        {
+          "status": 200,
+          "outcome": "success",
+          "count": 1
+        }
+      ],
+      "cases": [],
+      "testFiles": [
+        "test/health.test.ts"
+      ],
+      "expected": {
+        "outcomes": [],
+        "cases": []
+      },
+      "unmet": {
+        "outcomes": [],
+        "cases": []
+      },
+      "exemptReason": "probed by the load balancer",
+      "publicReason": null
+    },
+    {
+      "app": "api",
+      "method": "GET",
+      "template": "/users",
+      "auth": {
+        "posture": "protected"
+      },
+      "labels": [],
+      "exercised": true,
+      "requests": 2,
+      "statuses": [
+        {
+          "status": 200,
+          "outcome": "success",
+          "count": 2
+        }
+      ],
+      "cases": [],
+      "testFiles": [
+        "test/users.test.ts"
+      ],
+      "expected": {
+        "outcomes": [],
+        "cases": []
+      },
+      "unmet": {
+        "outcomes": [],
+        "cases": []
+      },
+      "exemptReason": null,
+      "publicReason": null
+    },
+    {
+      "app": "api",
+      "method": "POST",
+      "template": "/users",
+      "auth": {
+        "posture": "protected"
+      },
+      "labels": [],
+      "exercised": false,
+      "requests": 0,
+      "statuses": [],
+      "cases": [],
+      "testFiles": [],
+      "expected": {
+        "outcomes": [],
+        "cases": []
+      },
+      "unmet": {
+        "outcomes": [],
+        "cases": []
+      },
+      "exemptReason": null,
+      "publicReason": null
+    },
+    {
+      "app": "api",
+      "method": "DELETE",
+      "template": "/users/{id}",
+      "auth": {
+        "posture": "protected"
+      },
+      "labels": [],
+      "exercised": false,
+      "requests": 0,
+      "statuses": [],
+      "cases": [],
+      "testFiles": [],
+      "expected": {
+        "outcomes": [],
+        "cases": []
+      },
+      "unmet": {
+        "outcomes": [],
+        "cases": []
+      },
+      "exemptReason": null,
+      "publicReason": null
+    }
+  ],
+  "unmatched": {
+    "total": 0,
+    "examples": []
+  },
+  "policies": {
+    "failures": [],
+    "skipped": [],
+    "publicRoutes": {
+      "enforced": false,
+      "notAllowlisted": []
+    },
+    "unmetExpectations": {
+      "enforced": false,
+      "routes": []
+    },
+    "staleConfig": {
+      "enforced": false,
+      "entries": []
+    },
+    "baseline": null
+  }
+}
