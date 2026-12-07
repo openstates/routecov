@@ -171,26 +171,26 @@
 
 ## 8. Reports and baseline command
 
-- [ ] 8.1 Replace the provisional output with the final `routecov.json` writer
+- [x] 8.1 Replace the provisional output with the final `routecov.json` writer
   (`schemaVersion: 1`, run metadata including full or partial, policy results,
   unmatched requests, per-route identity, posture, labels, statuses, cases, test files,
   expectations and reasons) and ship its JSON Schema; verify fixture output validates
   against the schema and two runs produce identical output apart from run metadata.
-- [ ] 8.2 Implement the summary's counts sections: per-application and per-label counts,
+- [x] 8.2 Implement the summary's counts sections: per-application and per-label counts,
   routes not exercised up to `summaryLimit`, the partial-run notice, the no-routes
   message and the zero-requests hint; verify a snapshot test for each.
-- [ ] 8.3 Implement the summary's findings sections: unmet expectations and cases, public
+- [x] 8.3 Implement the summary's findings sections: unmet expectations and cases, public
   routes not allowlisted, stale entries, removable baseline entries, unmatched requests
   and 5xx routes; verify a snapshot test for each and a test that the summary never uses
   the words "tested", "secure" or "authorized".
-- [ ] 8.4 Wire policies into `reportCoverage` and `mergeReports` after the route report
+- [x] 8.4 Wire policies into `reportCoverage` and `mergeReports` after the route report
   and summary, with a policy failure setting `process.exitCode`; verify real Vitest runs
   where a route policy failure exits 1 with source thresholds unaffected, and a source
   threshold failure leaves route results unchanged.
-- [ ] 8.5 Implement `routecov baseline update`, which writes the baseline from the
+- [x] 8.5 Implement `routecov baseline update`, which writes the baseline from the
   latest `routecov.json` and refuses partial-run reports; verify CLI tests against
   fixture reports for both cases, with the baseline file unchanged on refusal.
-- [ ] 8.6 Write `docs/reports.md` describing every JSON field and summary section;
+- [x] 8.6 Write `docs/reports.md` describing every JSON field and summary section;
   verify it lists each property in the JSON Schema.
 
 ## 9. End-to-end and release
